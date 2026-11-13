@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Substitution Stretch</title>
+<style>
+  :root { color-scheme: light dark; }
+  :root {
+    --text: #2C2C2B; --muted: #6F6C67; --canvas: #FFFFFF; --border: #E6E5E3;
+    --grid: #EDEBE8; --axis: #8A8782; --accent: #2783DE; --fill: rgba(39,131,222,.18);
+    --xcol: #77736D; --xfill: rgba(119,115,109,.16); --ghost: #A29E98;
+    --strip: rgba(214,120,40,.55); --strip-line: #C46F28; --band: #F3F1EE; --btn: #2783DE;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --text: #FFFFFF; --muted: rgba(255,255,255,.65); --canvas: #191919; --border: rgba(255,255,255,.2);
+      --grid: #2A2A29; --axis: #8F8C87; --accent: #5E9FE8; --fill: rgba(94,159,232,.22);
+      --xcol: #B4B0AA; --xfill: rgba(180,176,170,.16); --ghost: #85827D;
+      --strip: rgba(222,146,85,.55); --strip-line: #DE9255; --band: #262625; --btn: #2A6FB8;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--canvas); color: var(--text);
+    font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  .wrap { max-width: 820px; margin: 0 auto; padding: 16px; }
+  .eqs { display: flex; flex-direction: column; gap: 2px; margin: 0 0 8px; }
+  .eq { font-size: 22px; font-weight: 600; white-space: nowrap; display: flex; align-items: center; gap: .28em; flex-wrap: wrap; }
+  .eq.x { color: var(--xcol); } .eq.u { color: var(--accent); }
+  .eq .k { color: var(--strip-line); }
+  .int { position: relative; display: inline-block; padding-right: .62em; }
+  .int .s { font-family: "Times New Roman", Times, serif; font-size: 1.9em; line-height: 1; font-weight: 400; display: inline-block; }
+  .int .hi, .int .lo { position: absolute; font-size: .62em; line-height: 1; }
+  .int .hi { right: 0; top: -.15em; } .int .lo { right: .4em; bottom: -.1em; }
+  .eq { min-height: 2.3em; }
+  .eq.sub { min-height: 0; margin: 2px 0 4px; }
+  i { font-family: "Times New Roman", Times, serif; font-size: 1.12em; font-weight: 400; }
+  .ctl { display: flex; align-items: center; gap: 12px; margin: 4px 0 4px; }
+  .ctl .end { font-family: "Times New Roman", Times, serif; font-style: italic; font-size: 24px; }
+  .ctl .end.x { color: var(--xcol); } .ctl .end.u { color: var(--accent); }
+  .ctl input { flex: 1; max-width: 420px; height: 32px; accent-color: var(--accent); }
+  .ctl button { font: inherit; font-size: 16px; width: 44px; height: 36px; border-radius: 8px; cursor: pointer;
+    color: #fff; background: var(--btn); border: 1px solid var(--btn); }
+  .ctl button:focus-visible, .ctl input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  svg { width: 100%; height: auto; display: block; user-select: none; }
+  svg text { font-size: 15px; fill: var(--text); font-variant-numeric: tabular-nums; }
+  svg .tick { fill: var(--muted); font-size: 14px; }
+  svg .edge { fill: var(--accent); font-weight: 700; font-size: 16px; }
+  svg .xedge { fill: var(--xcol); font-weight: 700; font-size: 16px; }
+  svg .name { font-style: italic; font-family: "Times New Roman", Times, serif; font-size: 19px; fill: var(--text); }
+  svg .d { font-style: italic; font-family: "Times New Roman", Times, serif; font-size: 20px; fill: var(--strip-line); font-weight: 700; }
+  /* the figure scales to about half on a phone, so its text is drawn larger there */
+  @media (max-width: 520px) {
+    .eq { font-size: 17px; }
+    svg text { font-size: 24px; } svg .tick { font-size: 22px; }
+    svg .edge, svg .xedge { font-size: 26px; } svg .name { font-size: 30px; } svg .d { font-size: 30px; }
+  }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div id="live" class="sr" aria-live="polite"></div>
+  <div class="eqs">
+    <div class="eq x" id="eqx">
+      <span class="int"><span class="s">∫</span><span class="hi">2</span><span class="lo">1</span></span>
+      <span><i>f</i>(3<i>x</i>) <i>dx</i></span><span>= 2</span>
+    </div>
+    <div class="eq sub" id="eqsub">
+      <span><i>u</i> = 3<i>x</i></span><span>→</span><span><i>du</i>/<i>dx</i> = 3</span><span>→</span><span class="k"><i>du</i> = 3 <i>dx</i></span>
+    </div>
+    <div class="eq u" id="equ">
+      <span class="int"><span class="s">∫</span><span class="hi">2</span><span class="lo">1</span></span>
+      <span><i>f</i>(3<i>x</i>) <span class="k">·</span> <span class="k">3 <i>dx</i></span></span><span>=</span>
+      <span class="int"><span class="s">∫</span><span class="hi">6</span><span class="lo">3</span></span>
+      <span><i>f</i>(<i>u</i>) <span class="k"><i>du</i></span></span><span>= 6</span>
+    </div>
+  </div>
+  <div class="ctl">
+    <button id="play" type="button" aria-label="Play the stretch">▶</button>
+    <span class="end x">x</span>
+    <input id="t" type="range" min="0" max="1" step="0.01" value="0" aria-label="Stretch from x to u">
+    <span class="end u">u</span>
+  </div>
+  <svg id="fig" viewBox="0 0 700 330" role="img" aria-label="The region under f(3x) from x = 1 to 2 stretches sideways by 3 into the region under f(u) from u = 3 to 6"></svg>
+</div>
+<script>
+// The substitution u = 3x. The picture at stage t stretches every x sideways by s = 1 + 2t,
+// so a point at x sits at position s*x on the fixed u-ruler: s = 1 is the x-picture, s = 3 the u-picture.
+const K = 3;
+const U0 = 46, SX = 88, UMAX = 7, B = 222, SY = 78, YMAX = 2.5;
+const XR = B + 52;                          // the x-ruler's line
+const f = u => 23 / 10 - (2 / 5) * (u - 4.5) * (u - 4.5);   // integral over [3, 6] is exactly 6
+const g = x => f(K * x);                    // the original integrand f(3x); its integral over [1, 2] is 2
+const XLO = 2.3 / K, XHI = 6.7 / K;         // where the curve is drawn, in x
+const STRIP = [1.4, 1.6];                   // the dx strip, in x
+const px = u => U0 + u * SX, py = y => B - y * SY;
+const NS = 'http://www.w3.org/2000/svg';
+const S = { t: 0, raf: 0 };
+
+function el(tag, attrs, parent, text) {
+  const e = document.createElementNS(NS, tag);
+  for (const a in attrs) e.setAttribute(a, attrs[a]);
+  if (text !== undefined) e.textContent = text;
+  parent.appendChild(e); return e;
+}
+// Region under the curve for x in [x1, x2], drawn at stretch s; open curve when closed is false.
+function path(s, x1, x2, closed) {
+  const n = 60, pts = [];
+  for (let i = 0; i <= n; i++) { const x = x1 + (x2 - x1) * i / n; pts.push(px(s * x).toFixed(2) + ',' + py(g(x)).toFixed(2)); }
+  return closed ? `M${px(s * x1).toFixed(2)},${B} L${pts.join(' L')} L${px(s * x2).toFixed(2)},${B} Z` : 'M' + pts.join(' L');
+}
+
+function render(t) {
+  S.t = t;
+  const s = 1 + (K - 1) * t, atX = t < 1e-9, atU = t > 1 - 1e-9;
+  const svg = document.getElementById('fig');
+  svg.textContent = '';
+  const cp = el('clipPath', { id: 'plot' }, el('defs', {}, svg));
+  el('rect', { x: U0, y: 0, width: UMAX * SX, height: B + 1 }, cp);
+  for (let y = 1; y <= 2; y++) el('line', { x1: px(0), y1: py(y), x2: px(UMAX), y2: py(y), stroke: 'var(--grid)' }, svg);
+  const gp = el('g', { 'clip-path': 'url(#plot)' }, svg);
+  // ghost of the x-picture once it has moved
+  if (!atX) {
+    el('path', { d: path(1, 1, 2, true), fill: 'none', stroke: 'var(--ghost)', 'stroke-width': 1.5, 'stroke-dasharray': '5 4', class: 'ghost' }, gp);
+    el('path', { d: path(1, STRIP[0], STRIP[1], true), fill: 'none', stroke: 'var(--ghost)', 'stroke-width': 1.2, 'stroke-dasharray': '3 3', class: 'ghost' }, gp);
+  }
+  // the region: grey for the x-integral, turning blue as it becomes the u-integral
+  el('path', { d: path(s, 1, 2, true), fill: 'var(--xfill)', opacity: 1 - t, id: 'region' }, gp);
+  el('path', { d: path(s, 1, 2, true), fill: 'var(--fill)', opacity: t }, gp);
+  el('path', { d: path(s, STRIP[0], STRIP[1], true), fill: 'var(--strip)', stroke: 'var(--strip-line)', 'stroke-width': 1.2, id: 'strip' }, gp);
+  el('path', { d: path(s, XLO, XHI, false), fill: 'none', stroke: 'var(--xcol)', 'stroke-width': 2.5, opacity: 1 - t, id: 'curve' }, gp);
+  el('path', { d: path(s, XLO, XHI, false), fill: 'none', stroke: 'var(--accent)', 'stroke-width': 2.5, opacity: t }, gp);
+  // dx and du labels above their strips
+  const mid = (STRIP[0] + STRIP[1]) / 2, ly = py(g(mid)) - 10;
+  if (!atX && (s - 1) * mid * SX > 40) el('text', { x: px(mid), y: ly, 'text-anchor': 'middle', class: 'd', id: 'dxlab' }, svg, 'dx');
+  if (atX) el('text', { x: px(mid), y: ly, 'text-anchor': 'middle', class: 'd', id: 'dxlab' }, svg, 'dx');
+  if (atU) el('text', { x: px(s * mid), y: ly, 'text-anchor': 'middle', class: 'd', id: 'dulab' }, svg, 'du');
+  // edges: dashed lines from the curve down through the x-axis, and on to the u-ruler once it shows
+  const edgeCol = atU ? 'var(--accent)' : 'var(--xcol)';
+  for (const x of [1, 2]) {
+    const ex = px(s * x), dash = { stroke: edgeCol, 'stroke-width': 1.5, 'stroke-dasharray': '4 3', class: 'edgeline' };
+    el('line', { x1: ex, y1: py(g(x)), x2: ex, y2: B + 4, id: 'ea' + x, ...dash }, svg);
+    if (!atX) el('line', { x1: ex, y1: B + 30, x2: ex, y2: XR + 6, id: 'eb' + x, opacity: t, ...dash }, svg);
+  }
+  // the axis is the x-axis: its ticks ride with the stretch
+  const xEnd = UMAX / K;
+  el('line', { x1: px(0), y1: B, x2: px(UMAX), y2: B, stroke: 'var(--axis)', 'stroke-width': 1.5 }, svg);
+  el('text', { x: px(0) - 30, y: B + 22, class: 'name xname' }, svg, 'x');
+  for (let x = 0; x <= xEnd + 1e-9; x += 0.5) {
+    const whole = Math.abs(x - Math.round(x)) < 1e-9;
+    el('line', { x1: px(s * x), y1: B, x2: px(s * x), y2: B + (whole ? 7 : 4), stroke: 'var(--axis)' }, svg);
+  }
+  el('text', { x: px(0), y: B + 22, 'text-anchor': 'middle', class: 'tick xt' }, svg, '0');
+  for (const x of [1, 2]) el('text', { x: px(s * x), y: B + 22, 'text-anchor': 'middle', class: 'xedge xt', id: 'xe' + x }, svg, String(x));
+  // the u-ruler fades in below as the picture becomes the u-picture; bold limits only at the end
+  if (!atX) {
+    const ur = el('g', { opacity: t, id: 'uruler' }, svg);
+    el('line', { x1: px(0), y1: XR, x2: px(UMAX), y2: XR, stroke: 'var(--axis)', 'stroke-width': 1.5 }, ur);
+    el('text', { x: px(0) - 30, y: XR + 24, class: 'name' }, ur, 'u');
+    for (let u = 0; u <= UMAX; u++) {
+      el('line', { x1: px(u), y1: XR, x2: px(u), y2: XR + 7, stroke: 'var(--axis)' }, ur);
+      if (atU && (u === K || u === 2 * K)) continue;
+      el('text', { x: px(u), y: XR + 24, 'text-anchor': 'middle', class: 'tick ut' }, ur, String(u));
+    }
+    if (atU) for (const [i, u] of [K, 2 * K].entries()) el('text', { x: px(u), y: XR + 24, 'text-anchor': 'middle', class: 'edge ut', id: 'ue' + i }, ur, String(u));
+  }
+  // break each edge line around the label rows it passes, measured, since the text is larger on a phone
+  const rowBox = sel => { const r = [...svg.querySelectorAll(sel)].map(e => e.getBBox()).filter(b => b.height > 0); return r.length ? { top: Math.min(...r.map(b => b.y)), bot: Math.max(...r.map(b => b.y + b.height)) } : null; };
+  const xr = rowBox('text.xt'), urow = rowBox('text.ut');
+  for (const x of [1, 2]) {
+    if (!xr) break;                                     // no layout yet
+    document.getElementById('ea' + x).setAttribute('y2', Math.max(py(g(x)), xr.top - 1));
+    const eb = document.getElementById('eb' + x);
+    if (eb) { eb.setAttribute('y1', xr.bot + 1); eb.setAttribute('y2', Math.max(xr.bot + 1, urow ? urow.top - 1 : XR)); }
+  }
+  // which integral the picture shows, said once at each end
+  const live = document.getElementById('live');
+  const say = atX ? 'x-picture: integral of f(3x) dx from 1 to 2, area 2' : atU ? 'u-picture: integral of f(u) du from 3 to 6, area 6' : null;
+  if (say && live.textContent !== say) live.textContent = say;
+  // the button points where play() will go: back to x from past halfway, else on to u
+  const back = t > 0.5, pb = document.getElementById('play');
+  pb.textContent = back ? '◀' : '▶';
+  pb.setAttribute('aria-label', back ? 'Play back to x' : 'Play the stretch to u');
+}
+
+function setT(t) {
+  if (!Number.isFinite(t)) return;
+  render(Math.min(1, Math.max(0, t)));
+}
+function play() {
+  cancelAnimationFrame(S.raf);
+  const from = S.t, to = S.t > 0.5 ? 0 : 1, dur = 1600 * Math.abs(to - from), slider = document.getElementById('t');
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches || dur === 0) { slider.value = to; setT(to); return; }
+  let t0 = null;
+  const step = now => {
+    if (t0 === null) t0 = now;
+    const p = Math.min(1, Math.max(0, (now - t0) / dur)), e = p * p * (3 - 2 * p);
+    const t = from + (to - from) * e;
+    slider.value = t; setT(p < 1 ? t : to);
+    if (p < 1) S.raf = requestAnimationFrame(step);
+  };
+  S.raf = requestAnimationFrame(step);
+}
+const slider = document.getElementById('t');
+slider.addEventListener('input', e => { cancelAnimationFrame(S.raf); setT(+e.target.value); });
+document.getElementById('play').addEventListener('click', play);
+slider.value = 0;                              // a browser may restore an old slider value on reload
+render(0);
+</script>
+</body>
+</html>
