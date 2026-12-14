@@ -1,0 +1,566 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Volumes by Revolution</title>
+<style>
+:root{color-scheme:light;--ink:#193037;--muted:#50636a;--line:#d7e4e1;--paper:#f4f8f7;--teal:#126961;--amber:#9a3512}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;color:var(--ink);background:#fff;font:14px/1.45 system-ui,sans-serif}
+main{max-width:1040px;margin:auto;padding:20px clamp(12px,4vw,36px)}
+h1{margin:0 0 12px;font-size:clamp(22px,4vw,30px);letter-spacing:-.035em}
+.bar,.choices,.controls,form,.field{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
+.bar{gap:8px 12px;margin-bottom:11px}
+.choices{gap:2px;padding:3px;border:1px solid var(--line);border-radius:8px}
+button,input{font:inherit;color:inherit}
+button{background:#fff;border:1px solid var(--line);border-radius:6px;padding:6px 10px;cursor:pointer}
+.choices button{border:0;white-space:nowrap}
+.choices button[aria-pressed=true]{background:#e0efeb;color:#145a53;font-weight:700}
+:focus-visible{outline:2px solid var(--teal);outline-offset:2px}
+.math{font:inherit;font-variant-numeric:tabular-nums}
+#volume{margin-left:auto;white-space:nowrap}
+.limit{color:var(--teal);font-weight:700}
+sup,sub{font-size:.72em}
+.visuals{display:grid;grid-template-columns:1.6fr 1fr;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--paper)}
+figure{margin:0;min-width:0;padding:11px 13px}
+figure+figure{border-left:1px solid var(--line)}
+figcaption{font-weight:650}
+canvas{display:block;width:100%}
+#solid{height:252px}
+#face{height:171px}
+#area{min-height:57px;text-align:center;border-top:1px solid var(--line);padding-top:7px}
+.teal{color:var(--teal)}.amber{color:var(--amber);font-weight:650}
+.keep{white-space:nowrap}
+.controls{padding:10px 0;gap:8px 18px}
+.control{display:flex;align-items:center;gap:8px;min-width:0;flex:1 1 220px}
+.control label{white-space:nowrap}
+input[type=range]{width:100%;min-width:40px;accent-color:var(--teal)}
+#angle-value{min-width:4ch;text-align:right;font-variant-numeric:tabular-nums}
+#play{min-width:66px}
+form{padding-top:9px;border-top:1px solid var(--line);gap:7px 12px}
+.field{flex-wrap:nowrap}
+.function{width:clamp(95px,16vw,145px)}
+#g{color:var(--amber)}
+.bound{width:60px}
+.field input{min-width:0;border:1px solid #aebfbc;background:#fff;border-radius:5px;padding:5px 6px}
+#error{margin:5px 0 0;color:#9b2f23}
+@media(max-width:640px){
+  #volume{margin-left:0;white-space:normal}
+  .visuals{grid-template-columns:1fr}
+  figure+figure{border-left:0;border-top:1px solid var(--line)}
+  #solid{height:211px}#face{height:142px}
+}
+@media(pointer:coarse){button,input{min-height:42px}}
+</style>
+</head>
+<body>
+<main>
+  <h1>Volumes by Revolution</h1>
+  <div class="bar">
+    <div class="choices" id="modes" role="group" aria-label="Demonstration">
+      <button type="button" data-value="slices" aria-pressed="true">Slices</button>
+      <button type="button" data-value="disks" aria-pressed="false">Disks</button>
+      <button type="button" data-value="washers" aria-pressed="false">Washers</button>
+    </div>
+    <div class="choices" id="axes" role="group" aria-label="Axis">
+      <button type="button" data-value="x" aria-pressed="true">x-axis</button>
+      <button type="button" data-value="y" aria-pressed="false">y-axis</button>
+    </div>
+    <div class="math" id="volume"></div>
+  </div>
+  <section class="visuals" aria-label="Solid and selected cross-section">
+    <figure>
+      <figcaption id="solid-label">Solid</figcaption>
+      <canvas id="solid" role="img" aria-label="Solid and selected cross-section, with x and y axes"></canvas>
+    </figure>
+    <figure>
+      <figcaption id="face-label">Cross-section</figcaption>
+      <canvas id="face" role="img" aria-label="Face of the selected cross-section"></canvas>
+      <div class="math" id="area"></div>
+    </figure>
+  </section>
+  <div class="controls">
+    <div class="control">
+      <label for="slice">Slide the slice</label>
+      <input type="range" id="slice" min="0" max="1000" value="500">
+    </div>
+    <div class="control" id="rotation-control" hidden>
+      <label for="angle">Rotation</label>
+      <input type="range" id="angle" min="0" max="360" value="0">
+      <output id="angle-value" for="angle">0°</output>
+      <button type="button" id="play">Play</button>
+    </div>
+  </div>
+  <form id="functions" hidden>
+    <label class="field teal"><span id="f-label">f(x)</span><input class="function" id="f" type="text" maxlength="120" spellcheck="false" autocomplete="off" required></label>
+    <label class="field amber" id="g-field"><span id="g-label">g(x)</span><input class="function" id="g" type="text" maxlength="120" spellcheck="false" autocomplete="off"></label>
+    <label class="field"><span>From</span><input class="bound" id="a" type="number" step="any" required></label>
+    <label class="field"><span>to</span><input class="bound" id="b" type="number" step="any" required></label>
+    <button type="submit">Apply</button>
+  </form>
+  <p id="error" role="alert" hidden></p>
+</main>
+<script>
+(() => {
+  const get = id => document.getElementById(id);
+  const teal = '#126961', amber = '#9a3512', tau = 2 * Math.PI;
+  const format = new Intl.NumberFormat('en-US', {maximumFractionDigits: 3});
+  const fmt = x => Math.abs(x) >= 1e8 || (x !== 0 && Math.abs(x) < .001) ? x.toExponential(2) : format.format(x);
+  const fixed = x => Math.abs(x) >= 1e8 || (x !== 0 && Math.abs(x) < .01) ? x.toExponential(2) : x.toFixed(2);
+  const profiles = {
+    disks: {f:'sqrt(x+1)', g:'0', a:0, b:4},
+    washers: {f:'1+x/4', g:'0.5+x/8', a:0, b:4}
+  };
+  let mode = 'slices', axis = 'x', fraction = .5, degrees = 0, frame = null;
+  let model;
+  const isSlices = () => mode === 'slices';
+  const isWashers = () => mode === 'washers';
+  const functions = {sqrt:Math.sqrt, sin:Math.sin, cos:Math.cos, tan:Math.tan, abs:Math.abs, exp:Math.exp, ln:Math.log, log:Math.log, log10:Math.log10};
+
+  function compile(source) {
+    const normalized = source.toLowerCase().replace(/π/g,'pi').replace(/−/g,'-').replace(/[×·]/g,'*').replace(/÷/g,'/');
+    const tokens = normalized.match(/(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?|[a-z][a-z0-9]*|\*\*|[+*/^()-]|[^\s]/g) || [];
+    let index = 0;
+    const peek = () => tokens[index];
+    const take = () => tokens[index++];
+    const numeric = token => !!token && /^[\d.]/.test(token);
+    const name = token => !!token && /^[a-z]/.test(token);
+    const expect = token => { if (take() !== token) throw Error('Check the parentheses.'); };
+
+    function atom() {
+      const token = take();
+      if (token === '(') {
+        const value = expression();
+        expect(')');
+        return value;
+      }
+      if (numeric(token) && Number.isFinite(Number(token))) return () => Number(token);
+      if (token === 'x' || token === 'y') return x => x;
+      if (token === 'pi') return () => Math.PI;
+      if (token === 'e') return () => Math.E;
+      if (Object.hasOwn(functions, token)) {
+        expect('(');
+        const value = expression();
+        expect(')');
+        return x => functions[token](value(x));
+      }
+      throw Error('Use a function such as 1+' + axis + '^2 or sqrt(' + axis + '+1).');
+    }
+
+    function power() {
+      const base = atom();
+      if (peek() !== '^' && peek() !== '**') return base;
+      take();
+      const exponent = unary();
+      return x => base(x) ** exponent(x);
+    }
+
+    function unary() {
+      if (peek() === '+') { take(); return unary(); }
+      if (peek() !== '-') return power();
+      take();
+      const value = unary();
+      return x => -value(x);
+    }
+
+    function product() {
+      let result = unary();
+      while (peek() === '*' || peek() === '/' || peek() === '(' || name(peek())) {
+        const operator = peek() === '*' || peek() === '/' ? take() : '*';
+        const left = result, right = unary();
+        result = operator === '*' ? x => left(x) * right(x) : x => left(x) / right(x);
+      }
+      return result;
+    }
+
+    function expression() {
+      let result = product();
+      while (peek() === '+' || peek() === '-') {
+        const operator = take(), left = result, right = product();
+        result = operator === '+' ? x => left(x) + right(x) : x => left(x) - right(x);
+      }
+      return result;
+    }
+
+    const result = expression();
+    if (index !== tokens.length) throw Error('Check the function expression.');
+    return result;
+  }
+
+  const shapeRadius = x => 1.24 + .44 * Math.sin(Math.PI * x / 4) + .13 * Math.sin(Math.PI * x / 2);
+  const irregularArea = x => Math.PI * .78 * shapeRadius(x) ** 2 * (1 + (.17 ** 2 + .08 ** 2) / 2);
+
+  function buildModel(profile) {
+    const a = profile.a, b = profile.b, span = b - a;
+    if (!Number.isFinite(span) || !(span > 0)) throw Error('The upper bound must be greater than the lower bound.');
+    const outer = isSlices() ? shapeRadius : compile(profile.f);
+    const inner = isWashers() ? compile(profile.g) : () => 0;
+    const area = isSlices() ? irregularArea : x => Math.PI * (outer(x) - inner(x)) * (outer(x) + inner(x));
+    let largest = 0, sum = 0;
+    const samples = 1024;
+    for (let i = 0; i <= samples; i++) {
+      const x = a + span * (i / samples);
+      const R = outer(x), r = inner(x), A = area(x);
+      if (![R,r,A].every(Number.isFinite)) throw Error('Use functions that stay finite on this interval.');
+      if (r < 0 || R < 0) throw Error('Radii must be 0 or greater on the interval.');
+      if (r > R) throw Error('The inner radius g must stay at or below the outer radius f.');
+      largest = Math.max(largest, R);
+      sum += A * (i === 0 || i === samples ? 1 : i % 2 === 0 ? 2 : 4);
+    }
+    const volume = sum * (span / samples / 3);
+    if (!Number.isFinite(volume)) throw Error('The volume is too large to calculate.');
+    return {a,b,span,outer,inner,area,largest:largest || 1,volume};
+  }
+
+  const location = () => model.a + model.span * fraction;
+  const direction = angle => [Math.cos(angle), Math.sin(angle)];
+  const sweep = () => isSlices() || degrees === 360 ? tau : degrees * Math.PI / 180;
+  function radial(x, angle, inner = false) {
+    const [c,s] = direction(angle);
+    if (isSlices()) {
+      const r = shapeRadius(x) * (1 + .17 * Math.cos(3 * angle + x / 3) + .08 * Math.sin(2 * angle));
+      return [r*c, .78*r*s];
+    }
+    const r = inner ? model.inner(x) : model.outer(x);
+    return [r*c, r*s];
+  }
+
+  function surface(id) {
+    const canvas = get(id), w = canvas.clientWidth, h = canvas.clientHeight, ratio = window.devicePixelRatio || 1;
+    canvas.width = Math.round(w * ratio);
+    canvas.height = Math.round(h * ratio);
+    const ctx = canvas.getContext('2d');
+    ctx.scale(ratio,ratio);
+    ctx.lineJoin = 'round';
+    ctx.lineCap = 'round';
+    ctx.font = '13px system-ui';
+    return {ctx,w,h};
+  }
+
+  function path(ctx, points, closed = false) {
+    ctx.moveTo(points[0][0],points[0][1]);
+    for (let i = 1; i < points.length; i++) ctx.lineTo(points[i][0],points[i][1]);
+    if (closed) ctx.closePath();
+  }
+  function line(ctx, points, color, width = 1.2) {
+    ctx.beginPath();
+    path(ctx,points);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = width;
+    ctx.stroke();
+  }
+  function paint(ctx, points, color) {
+    ctx.beginPath();
+    path(ctx,points,true);
+    ctx.fillStyle = color;
+    ctx.fill();
+  }
+  function arc(end, steps = 48) {
+    return Array.from({length:steps+1},(_,i) => end * i / steps);
+  }
+  function ring(x, angles, point, inner = false) {
+    return angles.map(angle => point(x,...radial(x,angle,inner)));
+  }
+
+  function drawSection(ctx, point, opacity) {
+    const x = location();
+    const angle = sweep();
+    const full = angle === tau;
+    const angles = arc(angle);
+    const out = ring(x,angles,point);
+    const hole = isWashers() ? ring(x,angles,point,true) : null;
+    const center = point(x,0,0);
+    if (angle > 0) {
+      ctx.beginPath();
+      if (full) {
+        path(ctx,out,true);
+        if (hole) path(ctx,hole,true);
+      } else path(ctx,[...out,...(hole ? [...hole].reverse() : [center])],true);
+      ctx.fillStyle = 'rgba(89,179,162,' + opacity + ')';
+      ctx.fill('evenodd');
+      line(ctx,out,teal,1.8);
+      if (hole) line(ctx,hole,amber,2.4);
+    }
+    if (!full) {
+      const tip = out[out.length-1], base = hole ? hole[hole.length-1] : center;
+      line(ctx,[base,tip],teal,2.5);
+      if (hole) line(ctx,[center,base],amber,2.4);
+    }
+  }
+
+  function drawSolid() {
+    const {ctx,w,h} = surface('solid');
+    const horizontal = axis === 'x', angle = sweep();
+    const radius = model.largest;
+    const lo = Math.min(0,model.a), hi = Math.max(0,model.b), range = hi-lo;
+    const axial = (horizontal ? w : h) * .62;
+    const radialScale = Math.min(w*.21,h*.29);
+    const axisPixel = x => ((x-lo)/range-.5)*axial;
+    function point(x,u=0,v=0) {
+      const a = axisPixel(x), U = u/radius*radialScale, Z = v/radius*radialScale;
+      return [w/2 + (horizontal ? a : U) + .45*Z,h/2 - (horizontal ? U : a) + .28*Z,
+        v/radius + .12*(x-lo)/range];
+    }
+
+    const panels = [];
+    function panel(points,color) {
+      const depth = points.reduce((sum,p)=>sum+p[2],0)/points.length;
+      panels.push({points,color,depth});
+    }
+    if (angle > 0) {
+      const angles = arc(angle,28);
+      const stations = Array.from({length:51},(_,i)=>model.a+model.span*(i/50));
+      const out = stations.map(x=>ring(x,angles,point));
+      const hole = isWashers() ? stations.map(x=>ring(x,angles,point,true)) : null;
+      function skin(rows,tint) {
+        for(let i=0;i<rows.length-1;i++) {
+          for(let j=0;j<angles.length-1;j++) {
+            const color = tint ? 'rgba(64,145,129,' + (.13+.12*(1+Math.cos(angles[j]))/2) + ')' : '#52988422';
+            panel([rows[i][j],rows[i+1][j],rows[i+1][j+1],rows[i][j+1]],color);
+          }
+        }
+      }
+      skin(out,true);
+      if (hole) skin(hole,false);
+      for (const i of [0,stations.length-1]) {
+        const rim = out[i], inside = hole ? hole[i] : rim.map(()=>point(stations[i]));
+        for(let j=0;j<angles.length-1;j++) panel([rim[j],rim[j+1],inside[j+1],inside[j]],'#67aa9c39');
+      }
+      panels.sort((a,b)=>a.depth-b.depth);
+      for(const {points,color} of panels) paint(ctx,points,color);
+      for(const i of [0,stations.length-1]) {
+        line(ctx,out[i],'#65968d9c',.85);
+        if(hole) line(ctx,hole[i],'#9a3512ac',1.25);
+      }
+    }
+
+    if (!isSlices() && degrees < 360) {
+      const [c,s] = direction(angle);
+      const xs = Array.from({length:65},(_,i)=>model.a+model.span*(i/64));
+      const out = xs.map(x=>point(x,model.outer(x)*c,model.outer(x)*s));
+      const inner = xs.map(x=>point(x,model.inner(x)*c,model.inner(x)*s));
+      paint(ctx,[...out,...[...inner].reverse()],'#86c7bbb5');
+      line(ctx,out,teal,1.6);
+      if(isWashers()) line(ctx,inner,amber,2.2);
+    }
+
+    const [ox,oy] = point(0);
+    const xStart = [Math.max(9,ox-w*.37),oy], xEnd = [w-22,oy];
+    const yStart = [ox,Math.min(h-8,oy+h*.38)], yEnd = [ox,17];
+    function arrow(a,b,up,isActive,label) {
+      const color = isActive ? '#304e53' : '#74898c';
+      ctx.setLineDash(isActive ? [] : [4,4]);
+      line(ctx,[a,b],color,isActive ? 1.35 : 1);
+      ctx.setLineDash([]);
+      const [x,y]=b;
+      const wings = up ? [[x-3,y+6],b,[x+3,y+6]] : [[x-6,y-3],b,[x-6,y+3]];
+      line(ctx,wings,color,1.2);
+      ctx.fillStyle=color;
+      ctx.fillText(label,x+7,y+(up?4:5));
+    }
+    arrow(xStart,xEnd,false,horizontal,'x');
+    arrow(yStart,yEnd,true,!horizontal,'y');
+    drawSection(ctx,point,.57);
+
+    const bounds = [model.a,model.b].map(value=>({point:point(value),label:fmt(value)}));
+    ctx.font='650 12px system-ui';
+    const [lower,upper] = bounds;
+    const close = horizontal
+      ? upper.point[0]-lower.point[0] < (ctx.measureText(lower.label).width+ctx.measureText(upper.label).width)/2+8
+      : lower.point[1]-upper.point[1] < 17;
+    for(const [i,{point:[x,y],label}] of bounds.entries()) {
+      const tick = horizontal ? [[x,y-4],[x,y+5]] : [[x-5,y],[x+4,y]];
+      line(ctx,tick,teal,1.8);
+      const right = close && i===1;
+      const labelX = horizontal ? x+(close?(right?5:-5):0) : x+(right?8:-8);
+      const labelY = horizontal ? y+17 : y+4;
+      ctx.textAlign = horizontal && !close ? 'center' : right ? 'left' : 'right';
+      ctx.lineWidth=3;
+      ctx.strokeStyle='#f4f8f7';
+      ctx.strokeText(label,labelX,labelY);
+      ctx.fillStyle=teal;
+      ctx.fillText(label,labelX,labelY);
+    }
+  }
+
+  function drawFace() {
+    const {ctx,w,h}=surface('face'), cx=w/2, cy=h/2;
+    const size=Math.min(w*.31,h*.37);
+    const point=(_,u,v)=>[cx+u/model.largest*size,cy-v/model.largest*size];
+    const x=location();
+    drawSection(ctx,point,.51);
+    if(isSlices()) {
+      ctx.fillStyle=teal;
+      ctx.textAlign='center';
+      ctx.fillText('A('+axis+')',cx,cy+4);
+      return;
+    }
+    const R=model.outer(x), r=model.inner(x);
+    const angle=degrees===360 ? 0 : degrees*Math.PI/180;
+    const [c,s]=direction(angle);
+    const tip=point(x,R*c,R*s);
+    if(degrees===360) {
+      line(ctx,[[cx,cy],tip],teal,1.7);
+      if(isWashers()) line(ctx,[[cx,cy],point(x,0,r)],amber,2.4);
+    }
+    ctx.fillStyle=teal;
+    ctx.textAlign=c<-.2 ? 'right' : 'left';
+    ctx.fillText('f('+axis+')',tip[0]+(c<-.2?-5:5),tip[1]-5);
+    if(isWashers()) {
+      const innerTip=degrees===360 ? point(x,0,r) : point(x,r*c,r*s);
+      ctx.fillStyle=amber;
+      ctx.font='650 13px system-ui';
+      ctx.textAlign='right';
+      ctx.fillText('g('+axis+')',innerTip[0]-6,innerTip[1]+(degrees===360?-3:15));
+    }
+    ctx.beginPath();
+    ctx.arc(cx,cy,2.4,0,tau);
+    ctx.fillStyle='#304e53';
+    ctx.fill();
+  }
+
+  function draw() {
+    drawSolid();
+    drawFace();
+  }
+
+  function renderText() {
+    const x=location(), a=fmt(model.a), b=fmt(model.b), z=fmt(x);
+    const partial=!isSlices() && degrees<360;
+    const portion=partial ? degrees/360 : 1;
+    const area=model.area(x)*portion;
+    const theta=partial ? '<sub>θ</sub>' : '';
+    const areaSymbol='<i>A</i>'+theta;
+    get('volume').innerHTML='<i>V</i>'+theta+' = ∫<sub class="limit">'+a+'</sub><sup class="limit">'+b+'</sup> '+areaSymbol+'<i>('+axis+') d'+axis+'</i> ≈ <strong>'+fixed(model.volume*portion)+'</strong> <span class="keep">cubic units</span>';
+    get('solid').setAttribute('aria-label','Solid and selected cross-section, with integration bounds '+a+' and '+b+' on the '+axis+'-axis');
+    get('face-label').textContent='Cross-section at '+axis+' = '+z;
+    get('slice').setAttribute('aria-valuetext',axis+' = '+z);
+    get('solid-label').textContent=isSlices()?'Solid':degrees===0?'Starting region':degrees===360?'Solid of revolution':'Solid forming';
+    if(isSlices()) {
+      get('area').innerHTML='<span class="teal"><i>A</i>('+z+') ≈ '+fixed(area)+'</span> square units';
+      return;
+    }
+    const outer='<span class="teal">π<i>f('+axis+')</i><sup>2</sup></span>';
+    const inner=isWashers()?' − <span class="amber">π<i>g('+axis+')</i><sup>2</sup></span>':'';
+    const R='<span class="teal">π('+fmt(model.outer(x))+')<sup>2</sup></span>';
+    const r=isWashers()?' − <span class="amber">π('+fmt(model.inner(x))+')<sup>2</sup></span>':'';
+    const scaled = (formula, angle) => partial
+      ? '<span class="keep">('+angle+'/360°)</span> × '+(isWashers()?'['+formula+']':formula)
+      : formula;
+    get('area').innerHTML='<div>'+areaSymbol+'(<i>'+axis+'</i>) = '+scaled(outer+inner,'θ')+
+      '</div><div>'+areaSymbol+'('+z+') ≈ '+scaled(R+r,degrees+'°')+
+      ' <span class="keep">≈ '+fixed(area)+'</span></div>';
+  }
+
+  function setAngle(value) {
+    degrees=value;
+    get('angle').value=value;
+    get('angle').setAttribute('aria-valuetext',value+' degrees');
+    get('angle-value').textContent=value+'°';
+    get('play').textContent=frame!==null?'Pause':value===360?'Replay':'Play';
+  }
+
+  function stop() {
+    if(frame!==null) cancelAnimationFrame(frame);
+    frame=null;
+    setAngle(degrees);
+  }
+
+  function showError(message='') {
+    get('error').textContent=message;
+    get('error').hidden=!message;
+  }
+
+  function syncForm() {
+    get('rotation-control').hidden=isSlices();
+    get('functions').hidden=isSlices();
+    get('g-field').hidden=!isWashers();
+    get('g').required=isWashers();
+    get('f-label').textContent='f('+axis+')';
+    get('g-label').textContent='g('+axis+')';
+    if(isSlices()) return;
+    const profile=profiles[mode];
+    for(const key of ['f','g']) get(key).value=profile[key].replace(/[a-z][a-z0-9]*/gi,name=>/^[xy]$/i.test(name)?axis:name);
+    get('a').value=profile.a;
+    get('b').value=profile.b;
+  }
+
+  function refresh() {
+    renderText();
+    draw();
+  }
+
+  function select(id,callback) {
+    const group=get(id);
+    group.addEventListener('click',event=>{
+      const button=event.target.closest('button');
+      if(!button || button.getAttribute('aria-pressed')==='true') return;
+      for(const item of group.querySelectorAll('button')) item.setAttribute('aria-pressed',String(item===button));
+      callback(button.dataset.value);
+    });
+  }
+
+  select('modes',value=>{
+    stop();
+    mode=value;
+    setAngle(0);
+    showError();
+    model=buildModel(isSlices()?{a:0,b:4}:profiles[mode]);
+    syncForm();
+    refresh();
+  });
+  select('axes',value=>{
+    axis=value;
+    showError();
+    syncForm();
+    refresh();
+  });
+  get('slice').addEventListener('input',event=>{
+    fraction=Number(event.target.value)/1000;
+    refresh();
+  });
+  get('angle').addEventListener('input',event=>{
+    const angle=Number(event.target.value);
+    stop();
+    setAngle(angle);
+    refresh();
+  });
+  get('play').addEventListener('click',()=>{
+    if(frame!==null) {stop();return;}
+    const begin=degrees===360?0:degrees;
+    const start=performance.now();
+    function advance(now) {
+      const next=Math.min(360,begin+Math.floor((now-start)*.1));
+      if(next===360) frame=null;
+      setAngle(next);
+      refresh();
+      if(next<360) frame=requestAnimationFrame(advance);
+    }
+    frame=requestAnimationFrame(advance);
+    setAngle(begin);
+    refresh();
+  });
+  get('functions').addEventListener('submit',event=>{
+    event.preventDefault();
+    const profile={f:get('f').value.trim(),g:isWashers()?get('g').value.trim():'0',a:get('a').valueAsNumber,b:get('b').valueAsNumber};
+    try {
+      const next=buildModel(profile);
+      stop();
+      profiles[mode]=profile;
+      model=next;
+      showError();
+      setAngle(0);
+      refresh();
+    } catch(error) { showError(error.message); }
+  });
+  model=buildModel({a:0,b:4});
+  syncForm();
+  refresh();
+  if('ResizeObserver' in window) new ResizeObserver(draw).observe(document.querySelector('.visuals'));
+  else window.addEventListener('resize',draw);
+})();
+</script>
+</body>
+</html>
