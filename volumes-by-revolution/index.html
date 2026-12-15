@@ -43,7 +43,8 @@ form{padding-top:9px;border-top:1px solid var(--line);gap:7px 12px}
 .field{flex-wrap:nowrap}
 .function{width:clamp(95px,16vw,145px)}
 #g{color:var(--amber)}
-.bound{width:60px}
+.bound{width:75px}
+#bound-help{color:var(--muted);font-size:.86rem}
 .field input{min-width:0;border:1px solid #aebfbc;background:#fff;border-radius:5px;padding:5px 6px}
 #error{margin:5px 0 0;color:#9b2f23}
 @media(max-width:640px){
@@ -96,9 +97,10 @@ form{padding-top:9px;border-top:1px solid var(--line);gap:7px 12px}
   <form id="functions" hidden>
     <label class="field teal"><span id="f-label">f(x)</span><input class="function" id="f" type="text" maxlength="120" spellcheck="false" autocomplete="off" required></label>
     <label class="field amber" id="g-field"><span id="g-label">g(x)</span><input class="function" id="g" type="text" maxlength="120" spellcheck="false" autocomplete="off"></label>
-    <label class="field"><span>From</span><input class="bound" id="a" type="number" step="any" required></label>
-    <label class="field"><span>to</span><input class="bound" id="b" type="number" step="any" required></label>
+    <label class="field"><span>From</span><input class="bound" id="a" type="text" maxlength="40" spellcheck="false" autocomplete="off" aria-describedby="bound-help" required></label>
+    <label class="field"><span>to</span><input class="bound" id="b" type="text" maxlength="40" spellcheck="false" autocomplete="off" aria-describedby="bound-help" required></label>
     <button type="submit">Apply</button>
+    <span id="bound-help">Type pi or π, as in 2pi or pi/2.</span>
   </form>
   <p id="error" role="alert" hidden></p>
 </main>
@@ -119,7 +121,7 @@ form{padding-top:9px;border-top:1px solid var(--line);gap:7px 12px}
   const isWashers = () => mode === 'washers';
   const functions = {sqrt:Math.sqrt, sin:Math.sin, cos:Math.cos, tan:Math.tan, abs:Math.abs, exp:Math.exp, ln:Math.log, log:Math.log, log10:Math.log10};
 
-  function compile(source) {
+  function compile(source, allowVariable = true) {
     const normalized = source.toLowerCase().replace(/π/g,'pi').replace(/−/g,'-').replace(/[×·]/g,'*').replace(/÷/g,'/');
     const tokens = normalized.match(/(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?|[a-z][a-z0-9]*|\*\*|[+*/^()-]|[^\s]/g) || [];
     let index = 0;
@@ -137,7 +139,7 @@ form{padding-top:9px;border-top:1px solid var(--line);gap:7px 12px}
         return value;
       }
       if (numeric(token) && Number.isFinite(Number(token))) return () => Number(token);
-      if (token === 'x' || token === 'y') return x => x;
+      if (allowVariable && (token === 'x' || token === 'y')) return x => x;
       if (token === 'pi') return () => Math.PI;
       if (token === 'e') return () => Math.E;
       if (Object.hasOwn(functions, token)) {
@@ -189,11 +191,53 @@ form{padding-top:9px;border-top:1px solid var(--line);gap:7px 12px}
     return result;
   }
 
+  function readBound(source, label) {
+    try {
+      const value = compile(String(source), false)();
+      if (Number.isFinite(value)) return value;
+    } catch {
+      // Report the same field-specific hint for all invalid expressions.
+    }
+    throw Error('Enter a number for the ' + label + ' limit, such as 0, 2pi, or pi/2.');
+  }
+
+  function boundLabel(source, value) {
+    const compact = String(source).trim().replace(/\s+/g,'').replace(/pi/gi,'π').replace(/−/g,'-');
+    const multiple = compact.match(/^([+-]?)(?:(\d{1,3})\*?)?π(?:\/(\d{1,3}))?$/);
+    if (!multiple) return fmt(value);
+    const [,sign,coefficient,divisor] = multiple;
+    const numerator = coefficient === undefined ? 1 : Number(coefficient);
+    const denominator = divisor === undefined ? 1 : Number(divisor);
+    if (numerator === 0) return '0';
+    return (sign === '-' ? '−' : '') + (numerator === 1 ? '' : numerator) + 'π' +
+      (denominator === 1 ? '' : '/' + denominator);
+  }
+
   const shapeRadius = x => 1.24 + .44 * Math.sin(Math.PI * x / 4) + .13 * Math.sin(Math.PI * x / 2);
   const irregularArea = x => Math.PI * .78 * shapeRadius(x) ** 2 * (1 + (.17 ** 2 + .08 ** 2) / 2);
 
+  function surfaceStations(a, b, curve) {
+    const stations = [a];
+    for (let i = 1; i <= 50; i++) {
+      const previous = stations[stations.length-1];
+      const next = a + (b-a)*(i/50);
+      if (mode === 'disks' && Math.sign(curve(previous))*Math.sign(curve(next)) === -1) {
+        let left = previous, right = next;
+        const sign = Math.sign(curve(left));
+        for (let step = 0; step < 24; step++) {
+          const mid = left + (right-left)/2;
+          if (Math.sign(curve(mid)) === sign) left = mid;
+          else right = mid;
+        }
+        stations.push(left + (right-left)/2);
+      }
+      stations.push(next);
+    }
+    return stations;
+  }
+
   function buildModel(profile) {
-    const a = profile.a, b = profile.b, span = b - a;
+    const a = readBound(profile.a,'lower'), b = readBound(profile.b,'upper'), span = b - a;
     if (!Number.isFinite(span) || !(span > 0)) throw Error('The upper bound must be greater than the lower bound.');
     const outer = isSlices() ? shapeRadius : compile(profile.f);
     const inner = isWashers() ? compile(profile.g) : () => 0;
@@ -204,14 +248,15 @@ form{padding-top:9px;border-top:1px solid var(--line);gap:7px 12px}
       const x = a + span * (i / samples);
       const R = outer(x), r = inner(x), A = area(x);
       if (![R,r,A].every(Number.isFinite)) throw Error('Use functions that stay finite on this interval.');
-      if (r < 0 || R < 0) throw Error('Radii must be 0 or greater on the interval.');
-      if (r > R) throw Error('The inner radius g must stay at or below the outer radius f.');
-      largest = Math.max(largest, R);
+      if (isWashers() && (r < 0 || r > R)) throw Error('Washers require 0 ≤ g ≤ f on the interval.');
+      largest = Math.max(largest, Math.abs(R));
       sum += A * (i === 0 || i === samples ? 1 : i % 2 === 0 ? 2 : 4);
     }
     const volume = sum * (span / samples / 3);
     if (!Number.isFinite(volume)) throw Error('The volume is too large to calculate.');
-    return {a,b,span,outer,inner,area,largest:largest || 1,volume};
+    const labels = [boundLabel(profile.a,a),boundLabel(profile.b,b)];
+    const stations = surfaceStations(a,b,outer);
+    return {a,b,span,labels,stations,outer,inner,area,largest:largest || 1,volume};
   }
 
   const location = () => model.a + model.span * fraction;
@@ -311,7 +356,7 @@ form{padding-top:9px;border-top:1px solid var(--line);gap:7px 12px}
     }
     if (angle > 0) {
       const angles = arc(angle,28);
-      const stations = Array.from({length:51},(_,i)=>model.a+model.span*(i/50));
+      const {stations} = model;
       const out = stations.map(x=>ring(x,angles,point));
       const hole = isWashers() ? stations.map(x=>ring(x,angles,point,true)) : null;
       function skin(rows,tint) {
@@ -364,7 +409,7 @@ form{padding-top:9px;border-top:1px solid var(--line);gap:7px 12px}
     arrow(yStart,yEnd,true,!horizontal,'y');
     drawSection(ctx,point,.57);
 
-    const bounds = [model.a,model.b].map(value=>({point:point(value),label:fmt(value)}));
+    const bounds = [model.a,model.b].map((value,i)=>({point:point(value),label:model.labels[i]}));
     ctx.font='650 12px system-ui';
     const [lower,upper] = bounds;
     const close = horizontal
@@ -400,14 +445,17 @@ form{padding-top:9px;border-top:1px solid var(--line);gap:7px 12px}
     const R=model.outer(x), r=model.inner(x);
     const angle=degrees===360 ? 0 : degrees*Math.PI/180;
     const [c,s]=direction(angle);
-    const tip=point(x,R*c,R*s);
+    const end=degrees===360 ? Math.abs(R) : R;
+    const tip=point(x,end*c,end*s);
     if(degrees===360) {
       line(ctx,[[cx,cy],tip],teal,1.7);
       if(isWashers()) line(ctx,[[cx,cy],point(x,0,r)],amber,2.4);
     }
     ctx.fillStyle=teal;
-    ctx.textAlign=c<-.2 ? 'right' : 'left';
-    ctx.fillText('f('+axis+')',tip[0]+(c<-.2?-5:5),tip[1]-5);
+    const left=tip[0]<cx-2;
+    const label='f('+axis+')';
+    ctx.textAlign=left ? 'right' : 'left';
+    ctx.fillText(degrees===360 && R<0 ? '|'+label+'|' : label,tip[0]+(left?-5:5),tip[1]-5);
     if(isWashers()) {
       const innerTip=degrees===360 ? point(x,0,r) : point(x,r*c,r*s);
       ctx.fillStyle=amber;
@@ -427,7 +475,7 @@ form{padding-top:9px;border-top:1px solid var(--line);gap:7px 12px}
   }
 
   function renderText() {
-    const x=location(), a=fmt(model.a), b=fmt(model.b), z=fmt(x);
+    const x=location(), [a,b]=model.labels, z=fmt(x);
     const partial=!isSlices() && degrees<360;
     const portion=partial ? degrees/360 : 1;
     const area=model.area(x)*portion;
@@ -544,7 +592,7 @@ form{padding-top:9px;border-top:1px solid var(--line);gap:7px 12px}
   });
   get('functions').addEventListener('submit',event=>{
     event.preventDefault();
-    const profile={f:get('f').value.trim(),g:isWashers()?get('g').value.trim():'0',a:get('a').valueAsNumber,b:get('b').valueAsNumber};
+    const profile={f:get('f').value.trim(),g:isWashers()?get('g').value.trim():'0',a:get('a').value.trim(),b:get('b').value.trim()};
     try {
       const next=buildModel(profile);
       stop();
