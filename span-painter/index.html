@@ -1,0 +1,1200 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Span of the column vectors</title>
+<style>
+  :root {
+    --text: #2C2C2B; --muted: #6F6C67; --canvas: #FFFFFF; --soft: #F9F8F7;
+    --surface2: #F0EFED; --border: #E6E5E3; --accent: #2783DE; --accent-soft: #E5F2FC;
+    --col1: #2F8A57; --col2: #D14B45; --col1-soft: #E8F1EC; --col2-soft: #FCE9E7;
+    --warn: #B5641F; --dot: #C46F28; --dot-soft: #FCF0E4; --grid0: #E6E5E3;
+    --col3: #7B5CC4; --col3-soft: #F0ECF9; --edge: #CFCDC9;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --text: #FFFFFF; --muted: rgba(255,255,255,.65); --canvas: #191919; --soft: #202020;
+      --surface2: #2A2A29; --border: rgba(255,255,255,.20); --accent: #5E9FE8; --accent-soft: rgba(94,159,232,.12);
+      --col1: #72BC8F; --col2: #E97366; --col1-soft: rgba(114,188,143,.12); --col2-soft: rgba(233,115,102,.12);
+      --warn: #DE9255; --dot: #DE9255; --dot-soft: rgba(222,146,85,.14); --grid0: #2E2E2D;
+      --col3: #A88BEA; --col3-soft: rgba(168,139,234,.14); --edge: #3A3A39;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--canvas); color: var(--text);
+    font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  .wrap { width: min(100%, max(650px, 88svh), 780px); margin: 0 auto; padding: 14px 16px 20px; }
+  .top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; min-height: 48px; margin-bottom: 5px; }
+  .verdict { min-width: 0; }
+  .verdict .big { color: var(--text); font-size: clamp(17px, 3.2vw, 24px); line-height: 1.17; letter-spacing: -.025em; margin: 0; font-weight: 700; }
+  .detail { font-size: 13px; margin: 3px 0 0; color: var(--muted); }
+  .detail:empty { display: none; }
+  body:not(.dim3) .d3, body.dim3 .d2, body:not(.use3) .u3 { display: none !important; }
+  button { font: inherit; font-size: 13px; font-weight: 550; color: var(--text); background: var(--canvas);
+    border: 1px solid var(--border); border-radius: 8px; padding: 6px 10px; min-height: 34px; cursor: pointer; }
+  button:hover { background: var(--surface2); }
+  button:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .modes { display: inline-flex; flex: none; gap: 2px; border: 1px solid var(--border); border-radius: 10px;
+    padding: 3px; background: var(--soft); }
+  .modes button { border: 0; min-height: 29px; min-width: 35px; padding: 3px 7px; background: transparent; }
+  .modes button:hover { background: var(--surface2); }
+  .modes button[aria-pressed="true"] { background: var(--surface2); color: var(--text); font-weight: 750; }
+  svg.fig { width: 100%; height: auto; display: block; border: 1px solid var(--border); border-radius: 12px;
+    touch-action: none; user-select: none; cursor: move; }
+  .handle { cursor: grab; } .handle:active { cursor: grabbing; }
+  .workspace-head { display: grid; grid-template-columns: max-content minmax(0, 1fr);
+    align-items: end; gap: 8px 14px; margin-bottom: 8px; }
+  .toolbar { display: grid; justify-items: end; gap: 5px; font-size: 13px; }
+  .tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; min-height: 34px; }
+  .option, .zoom { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; }
+  .option { padding: 0 8px; border: 1px solid var(--border); border-radius: 8px; cursor: pointer; font-weight: 600; }
+  .option input { width: 15px; height: 15px; accent-color: var(--dot); margin: 0; }
+  .zoom { color: var(--muted); }
+  .zoom input { width: clamp(64px, 15vw, 110px); margin: 0; accent-color: var(--accent); }
+  .plot { position: relative; }
+  .drag-hint { position: absolute; bottom: 8px; left: 8px; right: 8px; max-width: max-content; margin: 0;
+    padding: 5px 9px; border: 1px solid var(--border); border-radius: 6px; color: var(--text);
+    background: var(--canvas); font-size: 12px; pointer-events: none; }
+  .drag-hint:empty { display: none; }
+  .matrix-bar { display: grid; grid-template-columns: repeat(3, max-content);
+    align-items: center; gap: 7px; padding-top: 21px; }
+  .matrix { position: relative; }
+  .matrix-name { font-size: 16px; letter-spacing: .02em; font-weight: 600; }
+  .column-names, .entries { display: grid; grid-auto-flow: column; grid-auto-columns: clamp(43px, 9vw, 56px); gap: 4px; padding: 0 6px; }
+  .column-names { position: absolute; left: 0; right: 0; top: -21px; text-align: center; font-weight: 700; }
+  .entries { grid-template-rows: repeat(2, 29px); position: relative; }
+  .dim3 .entries { grid-template-rows: repeat(3, 29px); }
+  .dim3:not(.use3) .coefficients .entries { grid-template-rows: repeat(2, 29px); }
+  .entries::before, .entries::after { content: ""; position: absolute; width: 4px; top: 0; bottom: 0;
+    border-top: 1.5px solid var(--muted); border-bottom: 1.5px solid var(--muted); pointer-events: none; }
+  .entries::before { left: 0; border-left: 1.5px solid var(--muted); }
+  .entries::after { right: 0; border-right: 1.5px solid var(--muted); }
+  .v1 { color: var(--col1); } .v2 { color: var(--col2); } .v3 { color: var(--col3); }
+  .entries input { min-width: 0; width: 100%; text-align: center; font: inherit; font-size: 16px; color: var(--text);
+    border: 1px solid var(--border); border-radius: 6px; padding: 1px 3px; font-variant-numeric: tabular-nums; }
+  .coefficients .entries { grid-auto-columns: clamp(56px, 11vw, 70px); }
+  .coefficients input { background: var(--dot-soft); }
+  .entries .k1 { background: var(--col1-soft); } .entries .k2 { background: var(--col2-soft); } .entries .k3 { background: var(--col3-soft); }
+  input.bad { border-color: var(--col2); box-shadow: 0 0 0 1px var(--col2); }
+  .add-vector { min-height: 32px; }
+  .add-vector input { accent-color: var(--col3); }
+  .examples { position: relative; }
+  .examples summary { display: list-item; border: 1px solid var(--border); border-radius: 8px;
+    padding: 6px 8px; font-size: 13px; line-height: 18px; cursor: pointer; }
+  .examples summary:hover { background: var(--surface2); }
+  .examples summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  .presets { position: absolute; z-index: 2; right: 0; top: calc(100% + 4px); min-width: 150px;
+    padding: 4px; border: 1px solid var(--border); border-radius: 8px; background: var(--canvas);
+    box-shadow: 0 6px 18px #0002; }
+  .presets button { display: block; width: 100%; border: 0; text-align: left; font-weight: 500; white-space: nowrap; }
+  @media (max-width: 620px) {
+    .workspace-head { grid-template-columns: minmax(0, 1fr); }
+    .toolbar { align-self: end; }
+  }
+  @media (max-width: 460px) {
+    .wrap { padding: 12px 12px 18px; }
+    .top { min-height: 53px; }
+  }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <div class="top">
+    <div class="verdict" aria-live="polite">
+      <h1 class="big" id="vbig"></h1>
+      <p class="detail" id="vsmall"></p>
+    </div>
+    <div class="modes" role="group" aria-label="Dimension">
+      <button data-dim="2" aria-pressed="true">2D</button><button data-dim="3" aria-pressed="false">3D</button>
+    </div>
+  </div>
+
+  <div class="workspace-head">
+    <section class="matrix-bar" aria-label="Ax, matrix times orange point coordinates">
+      <span class="matrix-name" aria-hidden="true"><i>Ax</i> =</span>
+      <div class="matrix" role="group" aria-label="Matrix A">
+        <div class="column-names" aria-hidden="true"><span class="v1">v₁</span><span class="v2">v₂</span><span class="v3 d3 u3">v₃</span></div>
+        <div class="entries">
+          <input id="a1" class="k1" inputmode="decimal" aria-label="v₁, x coordinate">
+          <input id="a2" class="k1" inputmode="decimal" aria-label="v₁, y coordinate">
+          <input id="a3" class="k1 d3" inputmode="decimal" aria-label="v₁, z coordinate">
+          <input id="b1" class="k2" inputmode="decimal" aria-label="v₂, x coordinate">
+          <input id="b2" class="k2" inputmode="decimal" aria-label="v₂, y coordinate">
+          <input id="b3" class="k2 d3" inputmode="decimal" aria-label="v₂, z coordinate">
+          <input id="g1" class="k3 d3 u3" inputmode="decimal" aria-label="v₃, x coordinate">
+          <input id="g2" class="k3 d3 u3" inputmode="decimal" aria-label="v₃, y coordinate">
+          <input id="g3" class="k3 d3 u3" inputmode="decimal" aria-label="v₃, z coordinate">
+        </div>
+      </div>
+      <div class="matrix coefficients" role="group" aria-label="Orange point in column coordinates">
+        <div class="entries">
+          <input id="c1" inputmode="decimal" aria-label="Orange point, coefficient of v₁">
+          <input id="c2" inputmode="decimal" aria-label="Orange point, coefficient of v₂">
+          <input id="c3" class="d3 u3" inputmode="decimal" aria-label="Orange point, coefficient of v₃">
+        </div>
+      </div>
+    </section>
+
+    <div class="toolbar">
+      <div class="tools">
+        <label class="option add-vector d3"><input type="checkbox" id="use3"> Add v₃</label>
+        <label class="option"><input type="checkbox" id="reveal" checked> Show span</label>
+        <button id="clear">Clear trail</button>
+      </div>
+      <div class="tools">
+        <label class="zoom">Zoom <input type="range" id="zoom" min="-16" max="-1" step="0.1" value="-4"></label>
+        <button id="recenter" class="d2">Reset view</button>
+        <button id="resetView" class="d3">Reset view</button>
+        <details class="examples" id="examples">
+          <summary>Examples</summary>
+          <div class="presets d2" role="group" aria-label="2D examples">
+            <button data-p="apart">Independent</button>
+            <button data-p="close">Nearly parallel</button>
+            <button data-p="line">Parallel</button>
+            <button data-p="zero">One zero</button>
+            <button data-p="both">Both zero</button>
+          </div>
+          <div class="presets d3" role="group" aria-label="3D examples">
+            <button data-q="two">Two vectors</button>
+            <button data-q="line">Parallel</button>
+            <button data-q="out">Outside the plane</button>
+            <button data-q="flat">In the plane</button>
+            <button data-q="almost">Nearly coplanar</button>
+            <button data-q="zero">One zero</button>
+          </div>
+        </details>
+      </div>
+    </div>
+  </div>
+
+  <div class="plot">
+    <svg class="fig" id="fig" viewBox="0 0 400 400" role="img" aria-label="The column vectors and their span"></svg>
+    <p class="drag-hint" id="dragHint" role="status"></p>
+  </div>
+</main>
+
+<script>
+"use strict";
+// State: the two vectors, the two numbers c₁ and c₂, the paint (every (c₁, c₂) pair visited,
+// kept as numbers so the paint moves when the vectors move), and whether the span is shown.
+const PRESETS = { apart: [[1, 0], [0, 1]], close: [[2, 1], [2, 1.5]], line: [[1, 2], [-1.5, -3]], zero: [[2, 1], [0, 0]], both: [[0, 0], [0, 0]] };
+const S = { v1: PRESETS.apart[0].slice(), v2: PRESETS.apart[1].slice(), c: [1, 1], paint: [], show: true };
+const DEFAULT_RADIUS = 4;
+const VW = { c: [0, 0], R: DEFAULT_RADIUS };
+const W = 400, LIMIT = 99, EPS = 1e-9, DEP_EPS = 64 * Number.EPSILON, PAINT_MAX = 3000;
+const NS = "http://www.w3.org/2000/svg";
+const $ = id => document.getElementById(id);
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const el = (tag, attrs, parent) => {
+  const e = document.createElementNS(NS, tag);
+  for (const k in attrs) if (attrs[k] !== null && attrs[k] !== undefined) e.setAttribute(k, attrs[k]);
+  if (parent) parent.appendChild(e);
+  return e;
+};
+const near0 = v => Math.abs(v) < EPS;
+// Numbers: up to two decimals print plainly; other exact fractions print as a/b; anything else is marked ≈.
+function fmt(v) {
+  if (!Number.isFinite(v)) return "?";
+  if (Math.abs(v) < 1e-9) return "0";
+  const s = v < 0 ? "−" : "", a = Math.abs(v);
+  if (Math.abs(Math.round(a * 100) / 100 - a) < 1e-9) return s + String(Math.round(a * 100) / 100);
+  for (let d = 3; d <= 12; d++) { const n = Math.round(a * d); if (Math.abs(n / d - a) < 1e-9) return s + n + "/" + d; }
+  return "≈" + s + String(Math.round(a * 100) / 100);
+}
+const fmtP = v => (v < -1e-9 ? "(" + fmt(v) + ")" : fmt(v));
+const pt = v => `(${fmt(v[0])}, ${fmt(v[1])})`;
+const dt = (a, b) => a[0] * b[1] - a[1] * b[0];
+const isZero = v => near0(Math.hypot(v[0], v[1]));
+const combo = c => [c[0] * S.v1[0] + c[1] * S.v2[0], c[0] * S.v1[1] + c[1] * S.v2[1]];
+const round05 = v => Math.round(v * 20) / 20;
+function dragCoordinate(value) {
+  const bounded = Math.max(-LIMIT, Math.min(LIMIT, value));
+  return Math.round(bounded * 2) / 2;
+}
+
+// What the two vectors span. Dependence is tested against the vectors' own lengths, so
+// shrinking both keeps the answer.
+function analyze() {
+  const z1 = isZero(S.v1), z2 = isZero(S.v2);
+  const n1 = Math.hypot(...S.v1), n2 = Math.hypot(...S.v2), d = dt(S.v1, S.v2);
+  if (z1 && z2) return { kind: "origin" };
+  if (z1 || z2) return { kind: "line", zero: z1 ? 1 : 2, dir: z1 ? S.v2 : S.v1 };
+  const sin = Math.abs(d) / (n1 * n2);
+  if (sin < DEP_EPS) {
+    const k = (S.v2[0] * S.v1[0] + S.v2[1] * S.v1[1]) / (n1 * n1);
+    return { kind: "line", k, dir: S.v1 };
+  }
+  return { kind: "plane", close: sin < 0.2 };
+}
+
+// A view: half-width R (units) around centre c, mapped onto the 400-unit square. Both figures share it.
+function view() {
+  const R = VW.R, c = VW.c, U = W / (2 * R);
+  return { R, U, c,
+    px: ([x, y]) => [W / 2 + (x - c[0]) * U, W / 2 - (y - c[1]) * U],
+    units: ([sx, sy]) => [c[0] + (sx - W / 2) / U, c[1] - (sy - W / 2) / U],
+    inside: ([x, y]) => Math.abs(x - c[0]) <= R && Math.abs(y - c[1]) <= R };
+}
+
+// ---------- shared drawing ----------
+function frame(svg, V) {
+  svg.innerHTML = "";
+  const d = el("defs", {}, svg);
+  const cp = el("clipPath", { id: svg.id + "-clip" }, d);
+  el("rect", { x: 0, y: 0, width: W, height: W, rx: 8 }, cp);
+  for (const n of ["col1", "col2"]) {
+    const m = el("marker", { id: `${svg.id}-ah-${n}`, viewBox: "0 0 10 10", refX: 8.5, refY: 5, markerWidth: 4, markerHeight: 4, orient: "auto-start-reverse" }, d);
+    el("path", { d: "M0,0 L10,5 L0,10 z", fill: css("--" + n) }, m);
+  }
+  el("rect", { x: 0, y: 0, width: W, height: W, rx: 8, fill: css("--soft"), class: "bg" }, svg);
+  const g = el("g", { "clip-path": `url(#${svg.id}-clip)`, "pointer-events": "none" }, svg);
+  const step = V.R <= 2 ? 0.5 : 1;
+  for (let k = Math.ceil((V.c[0] - V.R) / step) * step; k <= V.c[0] + V.R; k += step) {
+    const [p] = V.px([k, 0]);
+    el("line", { x1: p, y1: 0, x2: p, y2: W, stroke: css("--grid0") }, g);
+  }
+  for (let k = Math.ceil((V.c[1] - V.R) / step) * step; k <= V.c[1] + V.R; k += step) {
+    const [, p] = V.px([0, k]);
+    el("line", { x1: 0, y1: p, x2: W, y2: p, stroke: css("--grid0") }, g);
+  }
+  const [ox, oy] = V.px([0, 0]);
+  el("line", { x1: 0, y1: oy, x2: W, y2: oy, stroke: css("--muted"), opacity: .45 }, g);
+  el("line", { x1: ox, y1: 0, x2: ox, y2: W, stroke: css("--muted"), opacity: .45 }, g);
+  return g;
+}
+function arrow(g, svg, V, from, to, name, w, extra) {
+  const [x1, y1] = V.px(from), [x2, y2] = V.px(to);
+  if (![x1, y1, x2, y2].every(Number.isFinite) || Math.hypot(x2 - x1, y2 - y1) < 3) return;
+  el("line", Object.assign({ x1, y1, x2, y2, stroke: css("--" + name), "stroke-width": w, "stroke-linecap": "round",
+    "marker-end": `url(#${svg.id}-ah-${name})` }, extra || {}), g);
+}
+function dot(g, V, p, color, hollow) {
+  const [x, y] = V.px(p);
+  el("circle", { cx: x, cy: y, r: hollow ? 6 : 5, fill: hollow ? css("--canvas") : color, stroke: color, "stroke-width": hollow ? 2.5 : 0 }, g);
+}
+
+// Label placement. Records go in priority order: { p, name, val, color, required, solo, size }.
+// Each label takes the first offset that clears the frame edge, every dot, and every label
+// already placed (including the edge readings passed in as taken boxes). Optional labels with
+// no clear spot are dropped. Points at the same spot share one label ("x = column 2 = (2, 1)");
+// points too close to label apart share one label ("x = (2, 1), b = (2, 1.5)").
+const OFFSETS = [[9, -9, "start"], [9, 19, "start"], [-9, -9, "end"], [-9, 19, "end"], [0, -13, "middle"], [0, 24, "middle"], [13, 5, "start"], [-13, 5, "end"]];
+const CANDS = OFFSETS.concat(OFFSETS.map(([a, b, c]) => [a * 2, b * 2, c]), OFFSETS.map(([a, b, c]) => [a * 3, b * 3, c]));
+const hit = (a, b) => a.x < b.x + b.w + 2 && b.x < a.x + a.w + 2 && a.y < b.y + b.h + 2 && b.y < a.y + a.h + 2;
+function placeLabels(svg, V, recs, taken) {
+  const groups = [];
+  for (const r of recs) {
+    if (!r.name || !V.inside(r.p)) continue; // a point outside the view has no label to share
+    const same = q => q.p.every((t, k) => Math.abs(t - r.p[k]) < EPS);
+    const near = q => { const a = V.px(q.p), c = V.px(r.p); return Math.hypot(a[0] - c[0], a[1] - c[1]) < 26; };
+    const m = r.solo ? null : groups.find(q => !q.solo && same(q)) || groups.find(q => !q.solo && near(q));
+    if (m) { m.items.push(r); m.required = m.required || r.required; } else groups.push({ ...r, items: [r] });
+  }
+  const text = gr => {
+    if (gr.solo) return gr.name;
+    const allSame = gr.items.every(q => q.p.every((t, k) => Math.abs(t - gr.p[k]) < EPS));
+    if (allSame) { const v = gr.items.map(q => q.val).find(Boolean); return gr.items.map(q => q.name).join(" = ") + (v ? " = " + v : ""); }
+    return gr.items.map(q => q.name + (q.val ? " = " + q.val : "")).join(", ");
+  };
+  const obstacles = recs.filter(r => !r.solo || r.point).map(r => { const [x, y] = V.px(r.p); return { x: x - 7, y: y - 7, w: 14, h: 14 }; });
+  const placed = (taken || []).slice();
+  const textBoxes = placed.filter(box => box.el);
+  for (const r of groups) {
+    const [x, y] = V.px(r.p);
+    if (!Number.isFinite(x) || !V.inside(r.p)) continue;
+    const t = el("text", { fill: r.color, "font-size": r.size || 13, "font-weight": 650, "paint-order": "stroke",
+      stroke: css("--soft"), "stroke-width": 4, "stroke-linejoin": "round", class: r.point ? "lbl point-label" : "lbl", "pointer-events": "none" }, svg);
+    t.textContent = text(r);
+    let chosen = null;
+    const tryAll = () => {
+      for (const [dx, dy, anchor] of CANDS) {
+        t.setAttribute("x", x + dx); t.setAttribute("y", y + dy); t.setAttribute("text-anchor", anchor);
+        const b = t.getBBox(), box = { x: b.x, y: b.y, w: b.width, h: b.height };
+        const inFrame = box.x >= 2 && box.y >= 2 && box.x + box.w <= W - 2 && box.y + box.h <= W - 2;
+        if (inFrame && !placed.some(q => hit(box, q)) && !obstacles.some(q => hit(box, q))) return box;
+      }
+      return null;
+    };
+    chosen = tryAll();
+    // a crowded label first drops its values ("x, b"), then its optional names, then, if required, takes the default spot
+    // and clears any edge numbers under it
+    if (!chosen && !r.solo && r.items.some(q => q.val)) { t.textContent = r.items.map(q => q.name).join(", "); chosen = tryAll(); }
+    if (!chosen && !r.solo && r.items.some(q => !q.required) && r.items.some(q => q.required)) {
+      t.textContent = r.items.filter(q => q.required).map(q => q.name).join(", "); chosen = tryAll();
+    }
+    if (!chosen) {
+      if (!r.required) { t.remove(); continue; }
+      // no clear spot: take the spot, kept inside the frame, that overlaps the least
+      const overlap = (a, q) => Math.max(0, Math.min(a.x + a.w, q.x + q.w) - Math.max(a.x, q.x)) * Math.max(0, Math.min(a.y + a.h, q.y + q.h) - Math.max(a.y, q.y));
+      let best = null;
+      for (const [dx, dy, anchor] of CANDS) {
+        t.setAttribute("x", x + dx); t.setAttribute("y", y + dy); t.setAttribute("text-anchor", anchor);
+        let b = t.getBBox();
+        const sx = Math.max(0, 2 - b.x) - Math.max(0, b.x + b.width - W + 2), sy = Math.max(0, 2 - b.y) - Math.max(0, b.y + b.height - W + 2);
+        const box = { x: b.x + sx, y: b.y + sy, w: b.width, h: b.height };
+        const cost = textBoxes.filter(q => hit(box, q)).length * 100000 + placed.concat(obstacles).reduce((sum, q) => sum + overlap(box, q), 0);
+        if (!best || cost < best.cost) best = { cost, x: x + dx + sx, y: y + dy + sy, anchor, box };
+      }
+      t.setAttribute("x", best.x); t.setAttribute("y", best.y); t.setAttribute("text-anchor", best.anchor);
+      chosen = best.box;
+      // an axis name under a required label gives way
+      for (let k = placed.length - 1; k >= 0; k--) {
+        const box = placed[k];
+        if (!box.el || box.note || !hit(chosen, box)) continue;
+        box.el.remove();
+        placed.splice(k, 1);
+        textBoxes.splice(textBoxes.indexOf(box), 1);
+      }
+    }
+    placed.push(chosen);
+    textBoxes.push(chosen);
+  }
+}
+function offView(svg, names, taken) {
+  if (!names.length) return;
+  const t = el("text", { x: 10, y: 20, fill: css("--muted"), "font-size": 12, "paint-order": "stroke", stroke: css("--soft"), "stroke-width": 4, "pointer-events": "none", class: "lbl" }, svg);
+  const list = names.length > 1 ? names.slice(0, -1).join(", ") + " and " + names[names.length - 1] : names[0];
+  const sentence = list + (names.length > 1 ? " are" : " is") + " outside the view.";
+  t.textContent = sentence[0].toUpperCase() + sentence.slice(1);
+  const b = t.getBBox(); if (taken) taken.push({ x: b.x, y: b.y, w: b.width, h: b.height, el: t, note: true });
+}
+
+// ---------- dragging, panning and zooming ----------
+const RMIN = 1, RMAX = 16;
+function zoomAbout(R, mid, base) {
+  // base.units = the plane point that was under mid when the gesture began
+  R = Math.max(RMIN, Math.min(RMAX, R));
+  const U = W / (2 * R);
+  const c = [base.units[0] - (mid.x - W / 2) / U, base.units[1] + (mid.y - W / 2) / U];
+  if (!c.every(Number.isFinite)) return;
+  VW.R = R; VW.c = c.map(v => Math.max(-LIMIT, Math.min(LIMIT, v)));
+  $("zoom").value = -R; draw();
+}
+function attachDrag(svg, setPoint) {
+  let mode = null, start = null, pinch = null, hintTimer;
+  const ptrs = new Map();
+  const toSvg = e => {
+    const ctm = svg.getScreenCTM(), r = svg.getBoundingClientRect();
+    if (!ctm || r.width === 0 || !Number.isFinite(e.clientX) || !Number.isFinite(e.clientY)) return null;
+    const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY;
+    return p.matrixTransform(ctm.inverse());
+  };
+  const pinchState = () => {
+    const [a, b] = [...ptrs.values()];
+    return { d: Math.hypot(a.x - b.x, a.y - b.y), mid: { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 } };
+  };
+  svg.addEventListener("pointerdown", e => {
+    const q = toSvg(e); if (!q) return;
+    const active = document.activeElement;
+    if (active?.matches(".matrix input")) active.blur();
+    ptrs.set(e.pointerId, q);
+    try { svg.setPointerCapture(e.pointerId); } catch (err) { /* pointer already gone */ }
+    e.preventDefault();
+    if (ptrs.size === 2) {
+      mode = null;
+      setText("dragHint", "");
+      clearSpatialDrag();
+      const s = pinchState(), V = view();
+      pinch = DIM === 3 ? { d: s.d, R: VW3.R } : { d: s.d, R: V.R, units: V.units([s.mid.x, s.mid.y]) };
+      return;
+    }
+    if (ptrs.size > 2) return;
+    let handle = e.target.closest(".handle");
+    if (handle) {
+      const distance = node => Math.hypot(q.x - Number(node.getAttribute("cx")), q.y - Number(node.getAttribute("cy")));
+      let closest = Math.min(7.5, distance(handle));
+      for (const candidate of svg.querySelectorAll(".handle")) {
+        const gap = distance(candidate);
+        if (gap + EPS < closest) {
+          closest = gap;
+          handle = candidate;
+        }
+      }
+    }
+    const key = handle?.dataset.key;
+    mode = key || "pan";
+    clearTimeout(hintTimer);
+    const point = DIM === 3 && key === "p" ? combo3(S3.c) : null;
+    const plane = DIM === 3 && KEYS.includes(key) ? vectorPlane(key) : null;
+    const hint = e.pointerType === "touch" ? "" : plane ? "Hold Shift to constrain to the other vectors’ plane."
+      : point && TT.rank === 3 ? "Hold Shift to lock c₃." : "";
+    setText("dragHint", hint);
+    const target = handle ? [Number(handle.getAttribute("cx")), Number(handle.getAttribute("cy"))] : [q.x, q.y];
+    start = { q, target, c: VW.c.slice(), cx: e.clientX, cy: e.clientY, yaw: VW3.yaw, pitch: VW3.pitch,
+      vector: DIM === 3 && KEYS.includes(key) ? S3[key].slice() : null,
+      point, plane, hint, slice: null, dim: DIM };
+  });
+  svg.addEventListener("pointermove", e => {
+    if (!ptrs.has(e.pointerId)) return;
+    const q = toSvg(e); if (!q) return;
+    ptrs.set(e.pointerId, q);
+    if (pinch && ptrs.size === 2) {
+      const s = pinchState();
+      if (s.d > 4 && pinch.d > 4) { if (DIM === 3) setR3(pinch.R * pinch.d / s.d); else zoomAbout(pinch.R * pinch.d / s.d, s.mid, pinch); }
+      return;
+    }
+    if (!mode || start.dim !== DIM) return;
+    const lock = e.shiftKey ? start.plane : null;
+    const lockPoint = DIM === 3 && e.shiftKey && start.point && TT.rank === 3;
+    if (lockPoint && start.slice === null) {
+      start.slice = S3.c[2];
+      start.point = combo3(S3.c);
+    }
+    if ((dragPlane && !lock) || (start.slice !== null && !lockPoint)) {
+      dragPlane = null;
+      pointSlice = false;
+      start.slice = null;
+      start.q = q;
+      if (start.point) start.point = combo3(S3.c);
+      else start.vector = S3[mode].slice();
+      start.target = cam3().px(start.point || start.vector);
+      setText("dragHint", start.hint);
+      draw();
+      return;
+    }
+    dragPlane = lock;
+    pointSlice = !!lockPoint;
+    if (lock) setText("dragHint", "Constrained to the other vectors’ plane.");
+    if (lockPoint) setText("dragHint", "c₃ locked at " + fmt(start.slice));
+    const target = { x: start.target[0] + q.x - start.q.x, y: start.target[1] + q.y - start.q.y };
+    if (DIM === 3) {
+      // in space, the background turns the picture and the knobs move what they hold
+      if (mode === "pan") {
+        if (!Number.isFinite(e.clientX)) return;
+        const w = svg.getBoundingClientRect().width || 400;
+        VW3.yaw = start.yaw + (e.clientX - start.cx) / w * 3.2;
+        VW3.pitch = Math.max(-1.45, Math.min(1.45, start.pitch + (e.clientY - start.cy) / w * 3.2));
+        draw();
+      } else dragTo3(mode, target, start, lock);
+      return;
+    }
+    const V = view();
+    if (mode === "pan") {
+      const c = [start.c[0] - (q.x - start.q.x) / V.U, start.c[1] + (q.y - start.q.y) / V.U];
+      if (c.every(Number.isFinite)) { VW.c = c.map(v => Math.max(-LIMIT, Math.min(LIMIT, v))); draw(); }
+      return;
+    }
+    const v = V.units([target.x, target.y]).map(t => mode === "p" ? t : dragCoordinate(t));
+    if (v.every(Number.isFinite)) setPoint(mode, v);
+  });
+  const end = e => {
+    if (!ptrs.delete(e.pointerId)) return;
+    if (ptrs.size < 2) pinch = null;
+    if (mode && start.hint) {
+      setText("dragHint", start.hint);
+      hintTimer = setTimeout(() => setText("dragHint", ""), 1400);
+    }
+    mode = null;
+    clearSpatialDrag();
+  };
+  svg.addEventListener("pointerup", end); svg.addEventListener("pointercancel", end); svg.addEventListener("lostpointercapture", end);
+  svg.addEventListener("wheel", e => {
+    const q = toSvg(e); if (!q || !Number.isFinite(e.deltaY) || e.deltaY === 0) return;
+    const current = DIM === 3 ? VW3.R : VW.R;
+    const min = DIM === 3 ? 2 : RMIN;
+    if ((current <= min && e.deltaY < 0) || (current >= RMAX && e.deltaY > 0)) return;
+    e.preventDefault();
+    const units = [1, 16, svg.clientHeight][e.deltaMode] || 1;
+    const factor = Math.exp(Math.max(-1000, Math.min(1000, e.deltaY * units)) * .0025);
+    if (DIM === 3) { setR3(VW3.R * factor); return; }
+    const V = view();
+    zoomAbout(V.R * factor, q, { units: V.units([q.x, q.y]) });
+  }, { passive: false });
+}
+function addHandles(svg, V, pts) {
+  const keys = Object.keys(pts).filter(k => V.inside(pts[k]));
+  const radii = [9, 15, 21, 27];
+  const pixels = Object.fromEntries(keys.map(key => [key, V.px(pts[key])]));
+  const edge = key => Math.min(...pixels[key], ...pixels[key].map(value => W - value), 27);
+  keys.sort((a, b) => edge(a) - edge(b));
+  keys.slice().reverse().forEach(key => {
+    const [cx, cy] = pixels[key];
+    const others = keys.filter(other => other !== key);
+    const crowded = others.some(other => Math.hypot(cx - pixels[other][0], cy - pixels[other][1]) < 44);
+    const nested = others.some(other => Math.hypot(cx - pixels[other][0], cy - pixels[other][1]) < 10);
+    const r = crowded ? radii[keys.indexOf(key)] : 22;
+    const color = key === "p" ? "--dot" : "--col" + key[1];
+    if (key !== "p" && (nested || pts[key].every(v => v === 0))) {
+      el("circle", { cx, cy, r: nested ? r - 2 : 6, fill: "none", stroke: css(color),
+        "stroke-width": 1.6, "pointer-events": "none" }, svg);
+    }
+    el("circle", { cx, cy, r, fill: "transparent", class: "handle", "data-key": key }, svg);
+  });
+}
+
+
+// ---------- the figure ----------
+function drawCombinationGrid(parent, V) {
+  const g = el("g", { "data-combination-grid": "" }, parent);
+  const corners = [[0, 0], [0, W], [W, 0], [W, W]].map(V.units);
+  const determinant = dt(S.v1, S.v2);
+  for (const [direction, across] of [[S.v1, S.v2], [S.v2, S.v1]]) {
+    const inverse = 1 / dt(direction, across);
+    const offsets = corners.map(p => dt(direction, p) * inverse);
+    const low = Math.min(...offsets), high = Math.max(...offsets);
+    const spacing = Math.abs(determinant) * V.U / Math.hypot(...direction);
+    const step = 2 ** Math.max(0, Math.ceil(Math.log2(14 / spacing)));
+    const length = Math.hypot(...direction);
+    const unit = direction.map(t => t / length);
+    // Anchor near the visible center to avoid very long SVG strokes for nearly parallel columns.
+    const centerOffset = unit[0] * V.c[0] + unit[1] * V.c[1];
+    const acrossNormal = dt(unit, across);
+    for (let k = Math.ceil(low / step); k <= Math.floor(high / step); k++) {
+      const offset = k * step * acrossNormal;
+      const mid = [centerOffset * unit[0] - offset * unit[1], centerOffset * unit[1] + offset * unit[0]];
+      const a = V.px(mid.map((t, i) => t - 2 * V.R * unit[i]));
+      const b = V.px(mid.map((t, i) => t + 2 * V.R * unit[i]));
+      el("line", { x1: a[0], y1: a[1], x2: b[0], y2: b[1], stroke: css("--dot"),
+        opacity: .24 }, g);
+    }
+  }
+}
+function drawFig(T) {
+  const svg = $("fig"), V = view();
+  const g = frame(svg, V);
+  const taken = [];
+  const P = combo(S.c);
+  // the span, once shown: the whole plane, a line through the origin, or the origin alone
+  if (S.show) {
+    if (T.kind === "plane") {
+      el("rect", { x: 0, y: 0, width: W, height: W, fill: css("--dot"), opacity: .07 }, g);
+      drawCombinationGrid(g, V);
+    }
+    else if (T.kind === "line") {
+      const u = T.dir, n = Math.hypot(...u), k = 4 * V.R + Math.hypot(...V.c);
+      const a = V.px([-u[0] / n * k, -u[1] / n * k]), b = V.px([u[0] / n * k, u[1] / n * k]);
+      el("line", { x1: a[0], y1: a[1], x2: b[0], y2: b[1], stroke: css("--dot"), "stroke-width": 12, opacity: .2, "stroke-linecap": "round" }, g);
+    } else { const [x, y] = V.px([0, 0]); el("circle", { cx: x, cy: y, r: 10, fill: css("--dot"), opacity: .25 }, g); }
+  }
+  // the paint: every combination reached so far, at its place for the vectors as they are now
+  const seen = new Set();
+  for (const c of S.paint) {
+    const q = combo(c); if (!V.inside(q)) continue;
+    const [x, y] = V.px(q), key = Math.round(x) + "," + Math.round(y);
+    if (seen.has(key)) continue; seen.add(key);
+    el("circle", { cx: x, cy: y, r: 2.6, fill: css("--dot"), opacity: .45 }, g);
+  }
+  // the combination, tip to tail: c₁v₁ from the origin, then c₂v₂ from there
+  const A = [S.c[0] * S.v1[0], S.c[0] * S.v1[1]];
+  const obstacle = (p, q) => {
+    const [a, b] = [V.px(p), V.px(q)];
+    for (let f = 0; f <= 1.0001; f += 0.1) taken.push({ x: a[0] + f * (b[0] - a[0]) - 3, y: a[1] + f * (b[1] - a[1]) - 3, w: 6, h: 6 });
+  };
+  arrow(g, svg, V, [0, 0], A, "col1", 2.5, { opacity: .55, "stroke-dasharray": "5 4" });
+  arrow(g, svg, V, A, P, "col2", 2.5, { opacity: .55, "stroke-dasharray": "5 4" });
+  obstacle([0, 0], A); obstacle(A, P);
+  // v₁ and v₂ themselves, each ending in a ringed knob you can grab (a zero vector draws nothing)
+  const knob = (p, color) => { const [x, y] = V.px(p); el("circle", { cx: x, cy: y, r: 7, fill: css("--canvas"), stroke: color, "stroke-width": 2.5 }, g); };
+  const shortTo = p => { const [x, y] = V.px(p), [ox, oy] = V.px([0, 0]), L = Math.hypot(x - ox, y - oy); if (L < 12) return null; const f = (L - 8) / L; return V.units([ox + f * (x - ox), oy + f * (y - oy)]); };
+  for (const [v, name] of [[S.v1, "col1"], [S.v2, "col2"]]) {
+    if (isZero(v)) continue;
+    const e = shortTo(v);
+    if (e) arrow(g, svg, V, [0, 0], e, name, 3.5);
+    obstacle([0, 0], v);
+    knob(v, css("--" + name));
+  }
+  // the combination point: an orange ringed knob
+  { const [x, y] = V.px(P); el("circle", { cx: x, cy: y, r: 7, fill: css("--canvas"), stroke: css("--dot"), "stroke-width": 3 }, g); el("circle", { cx: x, cy: y, r: 2.5, fill: css("--dot") }, g); }
+  // labels: notes first, then v₁, v₂ and the point, most important first
+  const off = [];
+  if (!isZero(S.v1) && !V.inside(S.v1)) off.push("v₁");
+  if (!isZero(S.v2) && !V.inside(S.v2)) off.push("v₂");
+  if (!V.inside(P)) off.push("the orange point");
+  offView(svg, off, taken);
+  const recs = [{ p: P, name: combinationLabel(S.c, ["v₁", "v₂"]), color: css("--dot"), required: true, solo: true, point: true }];
+  if (!isZero(S.v1)) recs.push({ p: S.v1, name: "v₁", color: css("--col1"), required: true });
+  if (!isZero(S.v2)) recs.push({ p: S.v2, name: "v₂", color: css("--col2"), required: true });
+  placeLabels(svg, V, recs, taken);
+  addHandles(svg, V, { p: P, v1: S.v1, v2: S.v2 });
+}
+
+// ---------- words ----------
+function setText(id, s) {
+  const n = $(id);
+  if (n.textContent !== s) n.textContent = s; // live regions speak only when their text changes
+}
+function combinationLabel(coefs, names) {
+  let approximate = false;
+  const terms = [];
+  coefs.forEach((value, index) => {
+    if (value === 0) return;
+    const magnitude = Math.abs(value);
+    const compact = magnitude >= 1e5 || magnitude < .005;
+    const display = compact ? "≈" + magnitude.toExponential(2) : magnitude === 1 ? "" : fmt(magnitude);
+    approximate ||= display.startsWith("≈");
+    const sign = terms.length ? (value < 0 ? " − " : " + ") : (value < 0 ? "−" : "");
+    terms.push(sign + display.replace("≈", "") + names[index]);
+  });
+  return (approximate ? "≈ " : "") + (terms.join("") || "0");
+}
+function words(T) {
+  let big = "What can v₁ and v₂ reach?", detail = "";
+  if (S.show) {
+    if (T.kind === "plane") {
+      big = "The span is the whole plane.";
+      if (T.close) detail = "Nearly parallel vectors can take large coefficients.";
+    } else if (T.kind === "line") {
+      big = "The span is a line.";
+      detail = T.zero ? `v${T.zero === 1 ? "₁" : "₂"} = 0` : dependenceExpression(1, [T.k], [0]);
+    } else {
+      big = "The span is the origin.";
+    }
+  }
+  setText("vbig", big);
+  setText("vsmall", detail);
+  $("reveal").checked = S.show;
+}
+
+// ---------- space (3-D) ----------
+// The same idea one dimension up: v₁, v₂ and, if wanted, v₃ live in space. Two vectors that point
+// different ways reach only a plane; a third reaches all of space unless it lies in that plane.
+let DIM = 2;
+let dragPlane = null, pointSlice = false;
+const PRESETS3 = {
+  two: [[1, 0, 0], [0, 1, 0], null], line: [[1, 1, 1], [-2, -2, -2], null], out: [[2, 0, 1], [0, 2, 1], [1, -1, 2]],
+  flat: [[2, 0, 1], [0, 2, 1], [2, 2, 2]], almost: [[2, 0, 1], [0, 2, 1], [1, 1, 1.4]], zero: [[2, 0, 1], [0, 0, 0], null] };
+const S3 = { v1: PRESETS3.two[0].slice(), v2: PRESETS3.two[1].slice(), v3: [0, 0, 1], c: [1, 1, 0], paint: [], show: true, use3: false };
+const VW3 = { yaw: -0.55, pitch: 0.42, R: 4, c: [0, 0, 0] };
+const XN = ["x", "y", "z"], NAMES = ["v₁", "v₂", "v₃"], KEYS = ["v1", "v2", "v3"], COLS = ["col1", "col2", "col3"];
+const dot3 = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const n3 = v => Math.hypot(v[0], v[1], v[2]);
+const isZero3 = v => near0(n3(v));
+const pt3 = v => `(${fmt(v[0])}, ${fmt(v[1])}, ${fmt(v[2])})`;
+const act3 = () => (S3.use3 ? [0, 1, 2] : [0, 1]);
+const vec3 = i => S3[KEYS[i]];
+const combo3 = c => [0, 1, 2].map(k => act3().reduce((s, i) => s + (c[i] || 0) * vec3(i)[k], 0));
+// Use cross products instead of normal equations, which square the condition number.
+function coefsIn(basis, q) {
+  const [a, b, c] = basis.map(vec3);
+  if (!b) return [dot3(a, q) / dot3(a, a)];
+  const normal = cross(a, b), length = n3(normal), unit = normal.map(v => v / length);
+  const third = c ? dot3(unit, q) / dot3(unit, c) : 0;
+  const rest = c ? q.map((v, k) => v - third * c[k]) : q;
+  const pair = planeCoordinates(a, b, unit, length, rest);
+  return c ? [...pair, third] : pair;
+}
+function planeCoordinates(a, b, unit, length, point) {
+  return [dot3(cross(b, unit), point) / length, dot3(cross(unit, a), point) / length];
+}
+function vectorPlane(key) {
+  if (!S3.use3) return null;
+  const [a, b] = KEYS.filter(k => k !== key).map(k => S3[k]);
+  const normal = cross(a, b), length = n3(normal);
+  if (length <= DEP_EPS * n3(a) * n3(b)) return null;
+  return { a, b, normal, length };
+}
+// Which vectors add a new direction (the basis), and how each other one is built from them.
+// Every test compares directions, never lengths, so shrinking the vectors keeps the answer.
+function analyze3() {
+  const basis = [], red = [];
+  for (const i of act3()) {
+    const v = vec3(i);
+    if (isZero3(v)) { red.push({ i, zero: true }); continue; }
+    const u = v.map(t => t / n3(v));
+    let dep = false;
+    if (basis.length === 1) { const b = vec3(basis[0]); dep = n3(cross(u, b.map(t => t / n3(b)))) < DEP_EPS; }
+    else if (basis.length === 2) {
+      // Test the third direction against the widest pair to avoid magnifying round-off.
+      const [a, b] = basis;
+      const candidates = [[a, b, i], [a, i, b], [b, i, a]].map(([j, k, rest]) => {
+        const first = vec3(j), second = vec3(k), normal = cross(first, second);
+        return { j, k, rest, normal, sine: n3(normal) / (n3(first) * n3(second)) };
+      });
+      const best = candidates.reduce((wide, pair) => pair.sine > wide.sine ? pair : wide);
+      const remaining = vec3(best.rest);
+      dep = Math.abs(dot3(remaining, best.normal)) / (n3(remaining) * n3(best.normal)) < DEP_EPS;
+      if (candidates[0].sine < best.sine * 1e-5) {
+        basis.splice(0, 2, best.j, best.k);
+        if (dep) red.push({ i: best.rest, coef: coefsIn(basis, remaining) });
+        else basis.push(best.rest);
+        continue;
+      }
+    }
+    if (dep) red.push({ i, coef: coefsIn(basis, v) }); else basis.push(i);
+  }
+  const rank = basis.length;
+  const T = { rank, basis, red, kind: ["origin", "line", "plane", "space"][rank], count: act3().length, close: false };
+  if (rank === 1) T.dir = vec3(basis[0]);
+  if (rank >= 2) { const a = vec3(basis[0]), b = vec3(basis[1]); T.normal = cross(a, b); T.close = n3(T.normal) / (n3(a) * n3(b)) < 0.2; }
+  if (rank === 3) { const w = vec3(basis[2]); T.close = T.close || Math.abs(dot3(w, T.normal)) / (n3(w) * n3(T.normal)) < 0.2; }
+  return T;
+}
+
+// Orthographic camera: turn by yaw around the z axis, then tilt by pitch. z points up.
+function cam3() {
+  const cy = Math.cos(VW3.yaw), sy = Math.sin(VW3.yaw), cp = Math.cos(VW3.pitch), sp = Math.sin(VW3.pitch);
+  const U = W / (2 * VW3.R * 1.85), c = VW3.c;
+  const right = [cy, -sy, 0], up = [sy * sp, cy * sp, cp], into = [sy * cp, cy * cp, -sp];
+  const local = p => [p[0] - c[0], p[1] - c[1], p[2] - c[2]];
+  return { U, into,
+    px: p => { const q = local(p); return [W / 2 + dot3(q, right) * U, W / 2 + 18 - dot3(q, up) * U]; },
+    depth: p => dot3(local(p), into),
+    // the point under the screen spot s at the same depth as ref
+    at: (s, ref) => { const a = (s.x - W / 2) / U, b = (W / 2 + 18 - s.y) / U, d = dot3(local(ref), into);
+      return [0, 1, 2].map(k => c[k] + a * right[k] + b * up[k] + d * into[k]); } };
+}
+const cubeV3 = () => { const out = []; for (const a of [-1, 1]) for (const b of [-1, 1]) for (const d of [-1, 1]) out.push([VW3.c[0] + a * VW3.R, VW3.c[1] + b * VW3.R, VW3.c[2] + d * VW3.R]); return out; };
+const EDGES = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]];
+// The slice at signed distance offset along normal n, clipped to the view cube.
+function planePoly3(n, offset = 0) {
+  const V = cubeV3(), pts = [];
+  const unit = n.map(value => value / n3(n));
+  for (const [i, j] of EDGES) {
+    const fi = dot3(unit, V[i]) - offset, fj = dot3(unit, V[j]) - offset;
+    if ((fi < 0 && fj < 0) || (fi > 0 && fj > 0) || near0(fi - fj)) continue;
+    const t = fi / (fi - fj), p = [0, 1, 2].map(k => V[i][k] + t * (V[j][k] - V[i][k]));
+    if (!pts.some(q => n3([q[0] - p[0], q[1] - p[1], q[2] - p[2]]) < 1e-6)) pts.push(p);
+  }
+  if (pts.length < 3) return null;
+  const c = [0, 1, 2].map(k => pts.reduce((s, p) => s + p[k], 0) / pts.length);
+  const nu = n.map(v => v / n3(n)), e1 = Math.abs(nu[0]) < 0.9 ? cross(nu, [1, 0, 0]) : cross(nu, [0, 1, 0]), e2 = cross(nu, e1);
+  const ang = p => { const q = p.map((v, k) => v - c[k]); return Math.atan2(dot3(q, e2), dot3(q, e1)); };
+  pts.sort((p, q) => ang(p) - ang(q));
+  return pts;
+}
+function clipLine3(p, d, lo = -Infinity, hi = Infinity) {
+  for (let k = 0; k < 3; k++) {
+    const a = VW3.c[k] - VW3.R, b = VW3.c[k] + VW3.R;
+    if (near0(d[k])) { if (p[k] < a || p[k] > b) return null; continue; }
+    let t1 = (a - p[k]) / d[k], t2 = (b - p[k]) / d[k];
+    if (t1 > t2) [t1, t2] = [t2, t1];
+    lo = Math.max(lo, t1); hi = Math.min(hi, t2);
+  }
+  if (!(hi > lo)) return null;
+  return [p.map((v, k) => v + lo * d[k]), p.map((v, k) => v + hi * d[k])];
+}
+function hull(ps) {
+  const p = ps.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]), x = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
+  const lo = [], up = [];
+  for (const q of p) { while (lo.length >= 2 && x(lo[lo.length - 2], lo[lo.length - 1], q) <= 0) lo.pop(); lo.push(q); }
+  for (const q of p.reverse()) { while (up.length >= 2 && x(up[up.length - 2], up[up.length - 1], q) <= 0) up.pop(); up.push(q); }
+  return lo.slice(0, -1).concat(up.slice(0, -1));
+}
+function setR3(R) { VW3.R = Math.max(2, Math.min(RMAX, R)); $("zoom").value = -VW3.R; draw(); }
+// A starting view that frames everything and shows a plane at a slant, never edge-on.
+function fitView3() {
+  const T = analyze3(), pts = act3().map(vec3).concat([combo3(S3.c)]);
+  const m = Math.max(...pts.map(p => Math.max(...p.map(Math.abs))));
+  VW3.c = [0, 0, 0]; VW3.R = Math.max(3, Math.min(RMAX, Math.ceil(m + 0.5)));
+  // pick the turn where the tips sit furthest apart on screen (and a plane shows at a slant)
+  const tips = act3().map(vec3).filter(v => !isZero3(v)).concat([[0, 0, 0], combo3(S3.c)]);
+  const nu = T.kind === "plane" ? T.normal.map(v => v / n3(T.normal)) : null;
+  let best = null;
+  for (let yaw = -1.3; yaw <= -0.2; yaw += 0.05) for (let pitch = 0.2; pitch <= 0.9; pitch += 0.05) {
+    VW3.yaw = yaw; VW3.pitch = pitch;
+    const C = cam3(), q = tips.map(C.px);
+    let m = Infinity;
+    for (let i = 0; i < q.length; i++) for (let j = i + 1; j < q.length; j++) if (n3(tips[i].map((t, k) => t - tips[j][k])) > 1e-9) m = Math.min(m, Math.hypot(q[i][0] - q[j][0], q[i][1] - q[j][1]));
+    let sc = Math.min(m, 50) / 50 - 0.1 * Math.abs(pitch - 0.42) - 0.05 * Math.abs(yaw + 0.55);
+    if (nu) sc -= Math.abs(Math.abs(dot3(nu, C.into)) - 0.6);
+    if (!best || sc > best.sc) best = { sc, yaw, pitch };
+  }
+  VW3.yaw = best.yaw; VW3.pitch = best.pitch;
+  $("zoom").value = -VW3.R;
+}
+
+function clearSpatialDrag() {
+  if (!dragPlane && !pointSlice) return;
+  dragPlane = null;
+  pointSlice = false;
+  draw();
+}
+
+function gridLine3(parent, camera, ends, opacity) {
+  const [[x1, y1], [x2, y2]] = ends.map(camera.px);
+  el("line", { x1, y1, x2, y2, stroke: css("--dot"), opacity }, parent);
+}
+
+function drawVolumeGrid(parent, camera) {
+  const grid = el("g", { "data-volume-grid": "" }, parent);
+  const steps = KEYS.map(key => {
+    const v = S3[key];
+    const stride = Math.max(1, Math.round(VW3.R / (1.8 * n3(v))));
+    return v.map(t => t * stride);
+  });
+  for (const [i, a] of steps.entries()) {
+    const [b, c] = steps.filter((_, j) => i !== j);
+    for (const u of [-1, 0, 1]) for (const v of [-1, 0, 1]) {
+      const origin = b.map((t, k) => u * t + v * c[k]);
+      const ends = clipLine3(origin, a, -1, 1);
+      if (ends) gridLine3(grid, camera, ends, pointSlice ? .13 : .29);
+    }
+  }
+}
+
+function drawPlaneGrid3(parent, camera, vertices, T) {
+  const slice = T.rank === 3 ? S3.c[2] : 0;
+  const [a, b] = T.rank === 3 ? [S3.v1, S3.v2] : T.basis.map(vec3);
+  const normal = cross(a, b);
+  const unitNormal = normal.map(t => t / n3(normal));
+  const planeOffset = T.rank === 3 ? slice * dot3(S3.v3, unitNormal) : 0;
+  const facesCamera = Math.abs(dot3(unitNormal, camera.into));
+  const grid = el("g", { "data-plane-grid": "", "data-slice": slice }, parent);
+  const depths = vertices.map(v => dot3(v, unitNormal));
+  if (planeOffset < Math.min(...depths) || planeOffset > Math.max(...depths)) return;
+  if (T.rank === 3) {
+    const outline = planePoly3(normal, planeOffset);
+    if (outline) el("polygon", { points: outline.map(p => camera.px(p).join(",")).join(" "),
+      fill: "none", stroke: css("--dot"), opacity: .33, "data-slice-outline": "" }, grid);
+  }
+  for (const [direction, across] of [[a, b], [b, a]]) {
+    const along = direction.map(t => t / n3(direction));
+    const side = cross(unitNormal, along), stride = dot3(side, across);
+    const shift = T.rank === 3 ? slice * dot3(S3.v3, side) : 0;
+    const spacing = Math.abs(stride) * camera.U * Math.max(.08, facesCamera);
+    const step = 2 ** Math.max(0, Math.ceil(Math.log2(10 / spacing)));
+    const period = step * Math.abs(stride);
+    // Reduce the offset to one grid period before computing visible line indices.
+    const phase = shift % period;
+    const positions = vertices.map(v => (dot3(v, side) - phase) / period);
+    const center = dot3(VW3.c, along);
+    for (let i = Math.ceil(Math.min(...positions)); i <= Math.floor(Math.max(...positions)); i++) {
+      const sideOffset = phase + i * period;
+      const point = along.map((t, k) => center * t + sideOffset * side[k] + planeOffset * unitNormal[k]);
+      const ends = clipLine3(point, along);
+      if (!ends) continue;
+      gridLine3(grid, camera, ends, .48);
+    }
+  }
+}
+
+function drawFig3(T) {
+  const svg = $("fig"), C = cam3(), taken = [];
+  svg.innerHTML = "";
+  const d = el("defs", {}, svg);
+  for (const n of COLS) {
+    const m = el("marker", { id: `${svg.id}-ah-${n}`, viewBox: "0 0 10 10", refX: 8.5, refY: 5, markerWidth: 4, markerHeight: 4, orient: "auto-start-reverse" }, d);
+    el("path", { d: "M0,0 L10,5 L0,10 z", fill: css("--" + n) }, m);
+  }
+  el("rect", { x: 0, y: 0, width: W, height: W, rx: 8, fill: css("--soft"), class: "bg" }, svg);
+  const g = el("g", { "pointer-events": "none" }, svg);
+  const line = (a, b, attrs) => el("line", Object.assign({ x1: a[0], y1: a[1], x2: b[0], y2: b[1] }, attrs), g);
+  // the view box, faint, and the axes through 0
+  const V = cubeV3();
+  for (const [i, j] of EDGES) line(C.px(V[i]), C.px(V[j]), { stroke: css("--edge"), "stroke-width": 1 });
+  const axes = [];
+  for (let k = 0; k < 3; k++) {
+    const e = [0, 0, 0]; e[k] = 1;
+    const L = clipLine3([0, 0, 0], e); if (!L) continue;
+    const b = C.px(L[1]);
+    line(C.px(L[0]), b, { stroke: css("--muted"), "stroke-width": 1.2, opacity: .6 });
+    axes.push([b, XN[k]]);
+  }
+  // the span, once shown: all of space, a plane, a line through the origin, or the origin alone
+  if (S3.show) {
+    if (T.kind === "space") el("polygon", { points: hull(V.map(C.px)).map(q => q.join(",")).join(" "), fill: css("--dot"), opacity: .1 }, g);
+    else if (T.kind === "plane") { const poly = planePoly3(T.normal); if (poly) el("polygon", { points: poly.map(p => C.px(p).join(",")).join(" "), fill: css("--dot"), "fill-opacity": .14, stroke: css("--dot"), "stroke-opacity": .55, "stroke-width": 1.5 }, g); }
+    else if (T.kind === "line") { const L = clipLine3([0, 0, 0], T.dir); if (L) line(C.px(L[0]), C.px(L[1]), { stroke: css("--dot"), "stroke-width": 12, opacity: .2, "stroke-linecap": "round" }); }
+    else { const [x, y] = C.px([0, 0, 0]); el("circle", { cx: x, cy: y, r: 10, fill: css("--dot"), opacity: .25 }, g); }
+  }
+  if (S3.show && T.rank >= 2) {
+    const grid = el("g", { "data-grid3": "" }, g);
+    if (T.rank === 3) drawVolumeGrid(grid, C);
+    if (T.rank === 2 || pointSlice) drawPlaneGrid3(grid, C, V, T);
+  }
+  if (dragPlane) {
+    const poly = planePoly3(dragPlane.normal);
+    if (poly) el("polygon", { points: poly.map(p => C.px(p).join(",")).join(" "), fill: "none",
+      stroke: css("--muted"), "stroke-width": 1.5, "stroke-dasharray": "4 4", "data-drag-plane": "" }, g);
+  }
+  const inFrame = coords => coords.every(n => n >= 0 && n <= W);
+  // Draw the trail in the same projected view as the draggable point.
+  const seen = new Set();
+  for (const c of S3.paint) {
+    const xy = C.px(combo3(c)); if (!inFrame(xy)) continue;
+    const [x, y] = xy, key = Math.round(x) + "," + Math.round(y);
+    if (seen.has(key)) continue; seen.add(key);
+    el("circle", { cx: x, cy: y, r: 2.6, fill: css("--dot"), opacity: .45 }, g);
+  }
+  const arrowPx = (a, b, name, w, extra) => {
+    if (![...a, ...b].every(Number.isFinite) || Math.hypot(b[0] - a[0], b[1] - a[1]) < 3) return;
+    line(a, b, Object.assign({ stroke: css("--" + name), "stroke-width": w, "stroke-linecap": "round", "marker-end": `url(#${svg.id}-ah-${name})` }, extra || {}));
+  };
+  const obstacle = (a, b) => { for (let f = 0; f <= 1.0001; f += 0.1) taken.push({ x: a[0] + f * (b[0] - a[0]) - 3, y: a[1] + f * (b[1] - a[1]) - 3, w: 6, h: 6 }); };
+  // the combination, tip to tail
+  let from = [0, 0, 0];
+  for (const i of act3()) {
+    const to = from.map((t, k) => t + S3.c[i] * vec3(i)[k]);
+    arrowPx(C.px(from), C.px(to), COLS[i], 2.5, { opacity: .55, "stroke-dasharray": "5 4" });
+    obstacle(C.px(from), C.px(to));
+    from = to;
+  }
+  const P = combo3(S3.c), o = C.px([0, 0, 0]);
+  const knobs = []; // axis names keep clear of the knobs; other labels already do
+  // the vectors, each ending in a ringed knob you can grab (a zero vector draws nothing)
+  for (const i of act3()) {
+    const v = vec3(i); if (isZero3(v)) continue;
+    const [x, y] = C.px(v), L = Math.hypot(x - o[0], y - o[1]);
+    if (L >= 12) { const f = (L - 8) / L; arrowPx(o, [o[0] + f * (x - o[0]), o[1] + f * (y - o[1])], COLS[i], 3.5); }
+    obstacle(o, [x, y]);
+    el("circle", { cx: x, cy: y, r: 7, fill: css("--canvas"), stroke: css("--" + COLS[i]), "stroke-width": 2.5 }, g);
+    knobs.push({ x: x - 8, y: y - 8, w: 16, h: 16 });
+  }
+  { const [x, y] = C.px(P); el("circle", { cx: x, cy: y, r: 7, fill: css("--canvas"), stroke: css("--dot"), "stroke-width": 3 }, g); el("circle", { cx: x, cy: y, r: 2.5, fill: css("--dot") }, g); knobs.push({ x: x - 8, y: y - 8, w: 16, h: 16 }); }
+  const inside = p => inFrame(C.px(p));
+  const visibleKnob = p => Math.hypot(...C.px(p).map(n => Math.max(0, -n, n - W))) <= 8;
+  const off = act3().filter(i => !isZero3(vec3(i)) && !visibleKnob(vec3(i))).map(i => NAMES[i]);
+  if (!visibleKnob(P)) off.push("the orange point");
+  offView(svg, off, taken);
+  // The off-screen note is fixed. Axis names and knob labels fit around it.
+  for (const [b, name] of axes) {
+    const t = el("text", { fill: css("--muted"), "font-size": 12, "font-weight": 650, "text-anchor": "middle", "paint-order": "stroke", stroke: css("--soft"), "stroke-width": 4, "stroke-linejoin": "round", class: "lbl", "pointer-events": "none" }, svg);
+    t.textContent = name;
+    let ok = false;
+    for (const [x, y] of [[b[0] + 10, b[1]], [b[0], b[1] - 10], [b[0] - 10, b[1]], [b[0], b[1] + 12]]) {
+      t.setAttribute("x", x); t.setAttribute("y", y + 4);
+      const bb = t.getBBox(), box = { x: bb.x, y: bb.y, w: bb.width, h: bb.height };
+      if (box.x >= 2 && box.y >= 2 && box.x + box.w <= W - 2 && box.y + box.h <= W - 2 && !taken.concat(knobs).some(q => hit(box, q))) { box.el = t; taken.push(box); ok = true; break; }
+    }
+    if (!ok) t.remove();
+  }
+  const A3 = { px: C.px, inside };
+  const recs = [{ p: P, name: combinationLabel(act3().map(i => S3.c[i]), act3().map(i => NAMES[i])),
+    color: css("--dot"), required: true, solo: true, point: true }];
+  for (const i of act3().filter(i => !isZero3(vec3(i)))) {
+    recs.push({ p: vec3(i), name: NAMES[i], color: css("--" + COLS[i]), required: true });
+  }
+  placeLabels(svg, A3, recs, taken);
+  const hs = { p: P }; for (const i of act3()) hs[KEYS[i]] = vec3(i);
+  addHandles(svg, { px: C.px, inside: visibleKnob }, hs);
+}
+
+function dependenceExpression(index, coefs, basis) {
+  const combination = combinationLabel(coefs, basis.map(i => NAMES[i]));
+  const relation = combination.startsWith("≈") ? " " + combination : " = " + combination;
+  return NAMES[index] + relation;
+}
+const listNames = ix => { const n = ix.map(i => NAMES[i]); return n.length > 1 ? n.slice(0, -1).join(", ") + " and " + n[n.length - 1] : n[0]; };
+function words3(T) {
+  let big = `What can ${listNames(act3())} reach?`, detail = "";
+  if (S3.show) {
+    big = {
+      space: "The span is all of space.",
+      plane: "The span is a plane.",
+      line: "The span is a line.",
+      origin: "The span is the origin."
+    }[T.kind];
+    if (T.kind === "space" && T.close) detail = "Nearly coplanar vectors can take large coefficients.";
+    if (T.kind === "plane" || T.kind === "line") {
+      detail = T.red.map(r => r.zero ? NAMES[r.i] + " = 0" : dependenceExpression(r.i, r.coef, T.basis)).join(" · ");
+    }
+  }
+  setText("vbig", big);
+  setText("vsmall", detail);
+  $("reveal").checked = S3.show;
+}
+
+// Dragging in space. A knob moves across the screen at its own depth. The orange point lands on
+// the span: where the pointer's line of sight meets the plane, or the nearest point of the line.
+function pointOnPlane(camera, screen, ref, unit, offset = 0) {
+  const point = camera.at(screen, ref);
+  const alignment = dot3(unit, camera.into);
+  const height = dot3(point, unit) - offset;
+  if (Math.abs(alignment) > .12) return point.map((v, k) => v - height / alignment * camera.into[k]);
+  return point.map((v, k) => v - height * unit[k]);
+}
+function dragTo3(k, s, grab, lock) {
+  const C = cam3(), grabVector = grab.vector;
+  if (grabVector) {
+    let v;
+    if (lock) {
+      const { a, b, normal, length } = lock;
+      const unit = normal.map(t => t / length);
+      const point = pointOnPlane(C, s, grabVector, unit);
+      const pair = planeCoordinates(a, b, unit, length, point);
+      // Snap along the two vector directions so rounding cannot lift the tip out of the plane.
+      const steps = [a, b].map(direction => 2 ** Math.floor(Math.log2(.5 / n3(direction))));
+      const [x, y] = pair.map((t, i) => Math.round(t / steps[i]) * steps[i]);
+      v = a.map((t, i) => x * t + y * b[i]);
+    } else v = C.at(s, grabVector).map(dragCoordinate);
+    if (v.every(t => Number.isFinite(t) && Math.abs(t) <= LIMIT)) {
+      S3[k] = v;
+      render();
+    } else draw();
+    return;
+  }
+  const T = TT, P = grab.point;
+  let q, basis = T.basis;
+  if (T.rank === 0) return;
+  if (grab.slice !== null) {
+    basis = [0, 1];
+    const normal = cross(S3.v1, S3.v2), unit = normal.map(t => t / n3(normal));
+    const offset = grab.slice * dot3(unit, S3.v3);
+    q = pointOnPlane(C, s, P, unit, offset);
+  } else if (T.rank === 3) q = C.at(s, P);
+  else if (T.rank === 2) q = pointOnPlane(C, s, P, T.normal.map(v => v / n3(T.normal)));
+  else { const x = C.at(s, P), u = T.dir, f = dot3(x, u) / dot3(u, u); q = u.map(v => f * v); }
+  // the extra vectors keep their numbers; the basis vectors' numbers are solved for
+  const c = S3.c.slice(), rest = q.slice();
+  for (const i of act3()) if (!basis.includes(i)) for (let m = 0; m < 3; m++) rest[m] -= c[i] * vec3(i)[m];
+  const a = coefsIn(basis, rest);
+  basis.forEach((i, m) => { c[i] = round05(a[m]); });
+  if (!c.every(Number.isFinite)) return;
+  S3.c = c; paint(); render();
+}
+
+// ---------- inputs ----------
+function readNumber(s) {
+  s = String(s).trim().replace(/−/g, "-").replace(/\s+/g, "");
+  const m = s.match(/^(-?\d*\.?\d+(?:e[+-]?\d+)?)(?:\/(\d*\.?\d+(?:e[+-]?\d+)?))?$/i);
+  if (!m) return null;
+  const v = m[2] !== undefined ? +m[1] / +m[2] : +m[1];
+  return Number.isFinite(v) ? v : null;
+}
+function parseNum(s, seenValue) {
+  const v = readNumber(s);
+  // refuse numbers too large to draw, and nonzero numbers too small to tell from 0
+  // Plane-constrained drags can produce smaller coordinates. Keep those values editable in place.
+  return v !== null && Math.abs(v) <= LIMIT && (v === seenValue || v === 0 || Math.abs(v) >= 0.001) ? v : null;
+}
+function inputValue(value) {
+  const short = fmt(value).replace("−", "-");
+  if (readNumber(short) === value) return short;
+  const decimal = String(value);
+  for (let denominator = 2; denominator <= 99; denominator++) {
+    const numerator = Math.round(value * denominator);
+    if (numerator / denominator !== value) continue;
+    const fraction = numerator + "/" + denominator;
+    if (fraction.length < decimal.length) return fraction;
+    break;
+  }
+  return decimal;
+}
+const cur = () => (DIM === 3 ? S3 : S);
+const IN2 = [["a1", "v1", 0], ["a2", "v1", 1], ["b1", "v2", 0], ["b2", "v2", 1]];
+const IN3 = [["a1", "v1", 0], ["a2", "v1", 1], ["a3", "v1", 2], ["b1", "v2", 0], ["b2", "v2", 1], ["b3", "v2", 2], ["g1", "v3", 0], ["g2", "v3", 1], ["g3", "v3", 2]];
+const inMap = () => (DIM === 3 ? IN3 : IN2);
+const coefficientFields = [$("c1"), $("c2"), $("c3")];
+function restoreCoefficient(input, index) {
+  input.value = inputValue(cur().c[index] || 0);
+  input.title = input.value;
+  input.classList.remove("bad");
+}
+function restoreField(id, key, index) {
+  $(id).value = inputValue(cur()[key][index]);
+  $(id).classList.remove("bad");
+}
+function syncInputs() {
+  for (const [id, key, index] of inMap()) {
+    if (document.activeElement !== $(id)) restoreField(id, key, index);
+  }
+  coefficientFields.forEach((input, index) => {
+    if (document.activeElement !== input) restoreCoefficient(input, index);
+  });
+  $("use3").checked = S3.use3;
+  document.body.classList.toggle("dim3", DIM === 3);
+  document.body.classList.toggle("use3", S3.use3);
+  document.querySelectorAll("[data-dim]").forEach(b => b.setAttribute("aria-pressed", String(+b.dataset.dim === DIM)));
+}
+for (const id of IN3.map(r => r[0])) {
+  $(id).addEventListener("input", e => {
+    const m = inMap().find(r => r[0] === id); if (!m) return;
+    const v = parseNum(e.target.value, cur()[m[1]][m[2]]);
+    e.target.classList.toggle("bad", v === null && e.target.value.trim() !== "" && e.target.value.trim() !== "-");
+    if (v === null) return;
+    cur()[m[1]][m[2]] = v; render();
+  });
+  $(id).addEventListener("blur", () => {
+    const entry = inMap().find(row => row[0] === id);
+    if (entry) restoreField(...entry);
+  });
+}
+coefficientFields.forEach((input, index) => {
+  input.addEventListener("input", () => {
+    const st = cur();
+    if (index >= st.c.length || (index === 2 && !S3.use3)) return;
+    const value = readNumber(input.value);
+    const valid = value !== null && Number.isFinite(value * (4 * W * LIMIT));
+    input.classList.toggle("bad", !valid && !["", "-"].includes(input.value.trim()));
+    if (!valid) return;
+    st.c[index] = value;
+    paint();
+    render();
+  });
+  input.addEventListener("blur", () => restoreCoefficient(input, index));
+});
+function paint() {
+  const st = cur(), last = st.paint[st.paint.length - 1];
+  if (last && last.every((t, k) => t === st.c[k])) return;
+  st.paint.push(st.c.slice());
+  if (st.paint.length > PAINT_MAX) st.paint.splice(0, st.paint.length - PAINT_MAX);
+}
+function closeExamples() {
+  const menu = $("examples");
+  if (menu.contains(document.activeElement)) menu.querySelector("summary").focus();
+  menu.open = false;
+}
+document.querySelectorAll("[data-p]").forEach(b => b.addEventListener("click", () => {
+  closeExamples();
+  const [a, c] = PRESETS[b.dataset.p];
+  S.v1 = a.slice(); S.v2 = c.slice(); S.c = [1, 1]; S.paint = []; paint();
+  VW.c = [0, 0]; VW.R = DEFAULT_RADIUS; $("zoom").value = -DEFAULT_RADIUS; syncInputs(); render();
+}));
+document.querySelectorAll("[data-q]").forEach(b => b.addEventListener("click", () => {
+  closeExamples();
+  const [a, c, w] = PRESETS3[b.dataset.q];
+  S3.v1 = a.slice(); S3.v2 = c.slice(); S3.use3 = !!w; if (w) S3.v3 = w.slice();
+  S3.c = [1, 1, w ? 1 : 0]; S3.paint = []; paint(); fitView3(); syncInputs(); render();
+}));
+$("use3").addEventListener("change", e => {
+  S3.use3 = e.target.checked; S3.c[2] = 0;
+  if (!S3.use3) S3.paint = S3.paint.filter(c => c[2] === 0);
+  paint(); render();
+});
+document.querySelectorAll("[data-dim]").forEach(b => b.addEventListener("click", () => {
+  DIM = +b.dataset.dim;
+  $("examples").open = false;
+  dragPlane = null;
+  pointSlice = false;
+  setText("dragHint", "");
+  $("zoom").max = DIM === 3 ? -2 : -1;
+  $("zoom").value = -(DIM === 3 ? VW3.R : VW.R);
+  render();
+}));
+document.addEventListener("pointerdown", e => {
+  const menu = $("examples");
+  if (menu.open && !menu.contains(e.target)) menu.open = false;
+});
+$("examples").addEventListener("keydown", e => {
+  if (e.key !== "Escape" || !$("examples").open) return;
+  closeExamples();
+});
+$("reveal").addEventListener("change", e => { cur().show = e.target.checked; render(); });
+$("clear").addEventListener("click", () => { cur().paint = []; render(); });
+$("zoom").addEventListener("input", e => { if (DIM === 3) setR3(-e.target.value); else { VW.R = -e.target.value; draw(); } });
+$("recenter").addEventListener("click", () => { VW.c = [0, 0]; VW.R = DEFAULT_RADIUS; $("zoom").value = -DEFAULT_RADIUS; draw(); });
+$("resetView").addEventListener("click", () => { fitView3(); draw(); });
+
+// Dragging in the plane. v₁ and v₂ move by their knobs. The orange point asks: which c₁ and c₂ land here?
+// If the span is a line, the point slides along it and cannot leave.
+function dragTo(k, v) {
+  if (k === "v1" || k === "v2") { S[k] = v; render(); return; }
+  const T = analyze();
+  let c = S.c.slice();
+  if (T.kind === "plane") {
+    const d = dt(S.v1, S.v2);
+    c = [round05(dt(v, S.v2) / d), round05(dt(S.v1, v) / d)];
+  } else if (T.kind === "line") {
+    const u = T.dir, s = (v[0] * u[0] + v[1] * u[1]) / (u[0] * u[0] + u[1] * u[1]);
+    if (T.zero === 1) c[1] = round05(s); else if (T.zero === 2) c[0] = round05(s); else c[0] = round05(s - T.k * c[1]);
+  } else return;
+  if (!c.every(Number.isFinite)) return;
+  S.c = c; paint(); render();
+}
+attachDrag($("fig"), dragTo);
+
+let TT = analyze();
+function draw() { if (DIM === 3) drawFig3(TT); else drawFig(TT); }
+function render() {
+  if (DIM === 3) { TT = analyze3(); syncInputs(); words3(TT); drawFig3(TT); }
+  else { TT = analyze(); syncInputs(); words(TT); drawFig(TT); }
+}
+S3.paint.push(S3.c.slice()); fitView3();
+$("zoom").value = -VW.R;
+paint(); syncInputs(); render();
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => render());
+</script>
+</body>
+</html>

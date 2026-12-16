@@ -13,6 +13,7 @@ just as well opened straight off disk.
 | Rows and Columns in Motion | Linear Algebra (Ax = b by rows and by columns) | `/rows-and-columns/` |
 | Shape Through a Matrix | Linear Algebra, Unit 5 (a matrix moves a whole shape) | `/shape-through-a-matrix/` |
 | Elimination in Pictures | Linear Algebra, Unit 6 (Gaussian elimination on a 3×3 system) | `/elimination-in-pictures/` |
+| Span of the Column Vectors | Linear Algebra, Unit 7 (the span of a set of column vectors) | `/span-painter/` |
 
 ## Notation
 
