@@ -10,7 +10,7 @@
     --surface2: #F0EFED; --border: #E6E5E3; --accent: #2783DE; --accent-soft: #E5F2FC;
     --col1: #2F8A57; --col2: #D14B45; --col1-soft: #E8F1EC; --col2-soft: #FCE9E7;
     --warn: #B5641F; --dot: #C46F28; --dot-soft: #FCF0E4; --grid0: #E6E5E3;
-    --col3: #7B5CC4; --col3-soft: #F0ECF9; --edge: #CFCDC9;
+    --col3: #7B5CC4; --col3-soft: #F0ECF9;
   }
   @media (prefers-color-scheme: dark) {
     :root {
@@ -18,13 +18,17 @@
       --surface2: #2A2A29; --border: rgba(255,255,255,.20); --accent: #5E9FE8; --accent-soft: rgba(94,159,232,.12);
       --col1: #72BC8F; --col2: #E97366; --col1-soft: rgba(114,188,143,.12); --col2-soft: rgba(233,115,102,.12);
       --warn: #DE9255; --dot: #DE9255; --dot-soft: rgba(222,146,85,.14); --grid0: #2E2E2D;
-      --col3: #A88BEA; --col3-soft: rgba(168,139,234,.14); --edge: #3A3A39;
+      --col3: #A88BEA; --col3-soft: rgba(168,139,234,.14);
     }
   }
   * { box-sizing: border-box; }
   body { margin: 0; background: var(--canvas); color: var(--text);
     font: 15px/1.45 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
-  .wrap { width: min(100%, max(650px, 88svh), 780px); margin: 0 auto; padding: 14px 16px 20px; }
+  .wrap { width: 100%; height: 100svh; padding: 14px 16px 20px;
+    display: flex; flex-direction: column; }
+  .wrap > :not(.plot) { flex: none; }
+  .plot { flex: 1; min-height: min(200px, 30svh); }
+  .plot .fig { width: 100%; height: 100%; }
   .top { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; min-height: 48px; margin-bottom: 5px; }
   .verdict { min-width: 0; }
   .verdict .big { color: var(--text); font-size: clamp(17px, 3.2vw, 24px); line-height: 1.17; letter-spacing: -.025em; margin: 0; font-weight: 700; }
@@ -43,13 +47,15 @@
   svg.fig { width: 100%; height: auto; display: block; border: 1px solid var(--border); border-radius: 12px;
     touch-action: none; user-select: none; cursor: move; }
   .handle { cursor: grab; } .handle:active { cursor: grabbing; }
-  .workspace-head { display: grid; grid-template-columns: max-content minmax(0, 1fr);
-    align-items: end; gap: 8px 14px; margin-bottom: 8px; }
+  .workspace-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 6px 14px; margin-bottom: 8px; }
+  .matrices { display: flex; align-items: flex-end; gap: 10px; min-width: 0; }
+  .top { min-height: 0; align-items: center; }
   .toolbar { display: grid; justify-items: end; gap: 5px; font-size: 13px; }
   .tools { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; min-height: 34px; }
   .option, .zoom { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; }
   .option { padding: 0 8px; border: 1px solid var(--border); border-radius: 8px; cursor: pointer; font-weight: 600; }
   .option input { width: 15px; height: 15px; accent-color: var(--dot); margin: 0; }
+  .constrain { touch-action: manipulation; }
   .zoom { color: var(--muted); }
   .zoom input { width: clamp(64px, 15vw, 110px); margin: 0; accent-color: var(--accent); }
   .plot { position: relative; }
@@ -77,6 +83,25 @@
   .coefficients input { background: var(--dot-soft); }
   .entries .k1 { background: var(--col1-soft); } .entries .k2 { background: var(--col2-soft); } .entries .k3 { background: var(--col3-soft); }
   input.bad { border-color: var(--col2); box-shadow: 0 0 0 1px var(--col2); }
+  #invertibility[aria-expanded="true"] { background: var(--surface2); font-weight: 650; }
+  .only-inverse, .target-name { display: none; }
+  .inverting .only-inverse, .inverting .target-name { display: block; }
+  .inverting .only-span { display: none; }
+  .dim3:not(.use3):not(.inverting) #c3 { display: none; }
+  .dim3.inverting .coefficients .entries { grid-template-rows: repeat(3, 29px); }
+  .target-name { color: var(--dot); }
+  .elimination { position: relative; padding-top: 21px; }
+  .echelon { border-collapse: separate; border-spacing: 3px 4px; font-variant-numeric: tabular-nums;
+    margin: -4px 0; }
+  .echelon td { min-width: 36px; max-width: 60px; height: 29px; padding: 0 3px;
+    font-size: 13px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .echelon td:last-child { border-left: 1px solid var(--border); color: var(--dot); }
+  .echelon .pivot { background: var(--surface2); font-weight: 750; border-radius: 4px; }
+  .steps-menu { position: absolute; top: 0; right: 3px; z-index: 3; font-size: 13px; }
+  .steps-menu summary { cursor: pointer; }
+  .row-steps { display: grid; position: absolute; top: 100%; right: 0; gap: 3px; min-width: max-content;
+    padding: 7px 9px; border: 1px solid var(--border); border-radius: 6px;
+    background: var(--canvas); box-shadow: 0 6px 18px #0002; }
   .add-vector { min-height: 32px; }
   .add-vector input { accent-color: var(--col3); }
   .examples { position: relative; }
@@ -88,13 +113,27 @@
     padding: 4px; border: 1px solid var(--border); border-radius: 8px; background: var(--canvas);
     box-shadow: 0 6px 18px #0002; }
   .presets button { display: block; width: 100%; border: 0; text-align: left; font-weight: 500; white-space: nowrap; }
-  @media (max-width: 620px) {
-    .workspace-head { grid-template-columns: minmax(0, 1fr); }
-    .toolbar { align-self: end; }
+  @media (max-width: 820px) {
+    .workspace-head { flex-wrap: wrap; }
+    .toolbar { margin-left: auto; }
+  }
+  @media (max-width: 560px) {
+    .inverting .matrices { gap: 5px; }
+    .inverting .matrix-bar { gap: 3px; }
+    .inverting .matrix-name { display: none; }
+    .inverting .column-names, .inverting .entries { grid-auto-columns: clamp(32px, 9vw, 43px); padding-inline: 4px; gap: 3px; }
+    .inverting .entries input { padding-inline: 1px; }
+    .echelon { --columns: 3; --cell-width: clamp(27px, 8.5vw, 36px);
+      border-spacing: 2px 4px; table-layout: fixed; width: calc(var(--columns) * (var(--cell-width) + 2px) + 2px); }
+    .dim3.use3 .echelon { --columns: 4; }
+    .echelon td { padding-inline: 1px; font-size: 11px; }
+    .toolbar { display: flex; flex-wrap: wrap; gap: 3px; justify-content: flex-end; }
+    .tools { display: contents; }
+    .zoom input { width: clamp(48px, 13vw, 64px); }
   }
   @media (max-width: 460px) {
     .wrap { padding: 12px 12px 18px; }
-    .top { min-height: 53px; }
+    .top { min-height: 0; }
   }
 </style>
 </head>
@@ -111,39 +150,51 @@
   </div>
 
   <div class="workspace-head">
-    <section class="matrix-bar" aria-label="Ax, matrix times orange point coordinates">
-      <span class="matrix-name" aria-hidden="true"><i>Ax</i> =</span>
-      <div class="matrix" role="group" aria-label="Matrix A">
-        <div class="column-names" aria-hidden="true"><span class="v1">v₁</span><span class="v2">v₂</span><span class="v3 d3 u3">v₃</span></div>
-        <div class="entries">
-          <input id="a1" class="k1" inputmode="decimal" aria-label="v₁, x coordinate">
-          <input id="a2" class="k1" inputmode="decimal" aria-label="v₁, y coordinate">
-          <input id="a3" class="k1 d3" inputmode="decimal" aria-label="v₁, z coordinate">
-          <input id="b1" class="k2" inputmode="decimal" aria-label="v₂, x coordinate">
-          <input id="b2" class="k2" inputmode="decimal" aria-label="v₂, y coordinate">
-          <input id="b3" class="k2 d3" inputmode="decimal" aria-label="v₂, z coordinate">
-          <input id="g1" class="k3 d3 u3" inputmode="decimal" aria-label="v₃, x coordinate">
-          <input id="g2" class="k3 d3 u3" inputmode="decimal" aria-label="v₃, y coordinate">
-          <input id="g3" class="k3 d3 u3" inputmode="decimal" aria-label="v₃, z coordinate">
+    <div class="matrices">
+      <section class="matrix-bar" id="matrixBar" aria-label="Ax, matrix times orange point coordinates">
+        <span class="matrix-name" aria-hidden="true"><span class="only-span"><i>Ax</i> =</span><span class="only-inverse"><i>Ax</i> = <i>b</i></span></span>
+        <div class="matrix" role="group" aria-label="Matrix A">
+          <div class="column-names" aria-hidden="true"><span class="v1">v₁</span><span class="v2">v₂</span><span class="v3 d3 u3">v₃</span></div>
+          <div class="entries">
+            <input id="a1" class="k1" inputmode="decimal" aria-label="v₁, x coordinate">
+            <input id="a2" class="k1" inputmode="decimal" aria-label="v₁, y coordinate">
+            <input id="a3" class="k1 d3" inputmode="decimal" aria-label="v₁, z coordinate">
+            <input id="b1" class="k2" inputmode="decimal" aria-label="v₂, x coordinate">
+            <input id="b2" class="k2" inputmode="decimal" aria-label="v₂, y coordinate">
+            <input id="b3" class="k2 d3" inputmode="decimal" aria-label="v₂, z coordinate">
+            <input id="g1" class="k3 d3 u3" inputmode="decimal" aria-label="v₃, x coordinate">
+            <input id="g2" class="k3 d3 u3" inputmode="decimal" aria-label="v₃, y coordinate">
+            <input id="g3" class="k3 d3 u3" inputmode="decimal" aria-label="v₃, z coordinate">
+          </div>
         </div>
-      </div>
-      <div class="matrix coefficients" role="group" aria-label="Orange point in column coordinates">
-        <div class="entries">
-          <input id="c1" inputmode="decimal" aria-label="Orange point, coefficient of v₁">
-          <input id="c2" inputmode="decimal" aria-label="Orange point, coefficient of v₂">
-          <input id="c3" class="d3 u3" inputmode="decimal" aria-label="Orange point, coefficient of v₃">
+        <div class="matrix coefficients" id="pointInputs" role="group" aria-label="Orange point in column coordinates">
+          <div class="column-names target-name" aria-hidden="true"><i>b</i></div>
+          <div class="entries">
+            <input id="c1" inputmode="decimal" aria-label="Orange point, coefficient of v₁">
+            <input id="c2" inputmode="decimal" aria-label="Orange point, coefficient of v₂">
+            <input id="c3" class="d3" inputmode="decimal" aria-label="Orange point, coefficient of v₃">
+          </div>
         </div>
+      </section>
+      <div class="elimination" id="elimination" hidden>
+        <details class="steps-menu" id="stepsMenu" hidden>
+          <summary>Steps</summary>
+          <div class="row-steps" id="rowSteps"></div>
+        </details>
+        <table class="echelon" aria-label="Echelon form of A augmented by b"><tbody id="echelon"></tbody></table>
       </div>
-    </section>
+    </div>
 
     <div class="toolbar">
       <div class="tools">
         <label class="option add-vector d3"><input type="checkbox" id="use3"> Add v₃</label>
         <label class="option"><input type="checkbox" id="reveal" checked> Show span</label>
         <button id="clear">Clear trail</button>
+        <button id="invertibility" aria-expanded="false" aria-controls="elimination">Elimination</button>
       </div>
       <div class="tools">
         <label class="zoom">Zoom <input type="range" id="zoom" min="-16" max="-1" step="0.1" value="-4"></label>
+        <label class="option constrain d3"><input type="checkbox" id="constrain"> Constrain</label>
         <button id="recenter" class="d2">Reset view</button>
         <button id="resetView" class="d3">Reset view</button>
         <details class="examples" id="examples">
@@ -185,6 +236,16 @@ const VW = { c: [0, 0], R: DEFAULT_RADIUS };
 const W = 400, LIMIT = 99, EPS = 1e-9, DEP_EPS = 64 * Number.EPSILON, PAINT_MAX = 3000;
 const NS = "http://www.w3.org/2000/svg";
 const $ = id => document.getElementById(id);
+const frameSize = { width: W, height: W };
+
+function sizeCanvas() {
+  const svg = $("fig"), width = svg.clientWidth, height = svg.clientHeight;
+  if (width === 0 || height === 0) return;
+  const scale = W / Math.min(width, height);
+  frameSize.width = width * scale;
+  frameSize.height = height * scale;
+  svg.setAttribute("viewBox", "0 0 " + frameSize.width + " " + frameSize.height);
+}
 const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const el = (tag, attrs, parent) => {
   const e = document.createElementNS(NS, tag);
@@ -228,39 +289,42 @@ function analyze() {
   return { kind: "plane", close: sin < 0.2 };
 }
 
-// A view: half-width R (units) around centre c, mapped onto the 400-unit square. Both figures share it.
+// R is the radius of the shorter axis. Use one scale so the longer axis shows more of the plane.
 function view() {
   const R = VW.R, c = VW.c, U = W / (2 * R);
-  return { R, U, c,
-    px: ([x, y]) => [W / 2 + (x - c[0]) * U, W / 2 - (y - c[1]) * U],
-    units: ([sx, sy]) => [c[0] + (sx - W / 2) / U, c[1] - (sy - W / 2) / U],
-    inside: ([x, y]) => Math.abs(x - c[0]) <= R && Math.abs(y - c[1]) <= R };
+  const { width, height } = frameSize;
+  const rx = width / (2 * U), ry = height / (2 * U);
+  return { R, U, c, rx, ry,
+    px: ([x, y]) => [width / 2 + (x - c[0]) * U, height / 2 - (y - c[1]) * U],
+    units: ([sx, sy]) => [c[0] + (sx - width / 2) / U, c[1] - (sy - height / 2) / U],
+    inside: ([x, y]) => Math.abs(x - c[0]) <= rx && Math.abs(y - c[1]) <= ry };
 }
 
 // ---------- shared drawing ----------
 function frame(svg, V) {
+  const { width, height } = frameSize;
   svg.innerHTML = "";
   const d = el("defs", {}, svg);
   const cp = el("clipPath", { id: svg.id + "-clip" }, d);
-  el("rect", { x: 0, y: 0, width: W, height: W, rx: 8 }, cp);
+  el("rect", { x: 0, y: 0, width, height, rx: 8 }, cp);
   for (const n of ["col1", "col2"]) {
     const m = el("marker", { id: `${svg.id}-ah-${n}`, viewBox: "0 0 10 10", refX: 8.5, refY: 5, markerWidth: 4, markerHeight: 4, orient: "auto-start-reverse" }, d);
     el("path", { d: "M0,0 L10,5 L0,10 z", fill: css("--" + n) }, m);
   }
-  el("rect", { x: 0, y: 0, width: W, height: W, rx: 8, fill: css("--soft"), class: "bg" }, svg);
+  el("rect", { x: 0, y: 0, width: frameSize.width, height: frameSize.height, rx: 8, fill: css("--soft"), class: "bg" }, svg);
   const g = el("g", { "clip-path": `url(#${svg.id}-clip)`, "pointer-events": "none" }, svg);
-  const step = V.R <= 2 ? 0.5 : 1;
-  for (let k = Math.ceil((V.c[0] - V.R) / step) * step; k <= V.c[0] + V.R; k += step) {
+  const step = Math.max(V.R <= 2 ? 0.5 : 1, 2 ** Math.ceil(Math.log2(Math.max(V.rx, V.ry) / 48)));
+  for (let k = Math.ceil((V.c[0] - V.rx) / step) * step; k <= V.c[0] + V.rx; k += step) {
     const [p] = V.px([k, 0]);
-    el("line", { x1: p, y1: 0, x2: p, y2: W, stroke: css("--grid0") }, g);
+    el("line", { x1: p, y1: 0, x2: p, y2: height, stroke: css("--grid0") }, g);
   }
-  for (let k = Math.ceil((V.c[1] - V.R) / step) * step; k <= V.c[1] + V.R; k += step) {
+  for (let k = Math.ceil((V.c[1] - V.ry) / step) * step; k <= V.c[1] + V.ry; k += step) {
     const [, p] = V.px([0, k]);
-    el("line", { x1: 0, y1: p, x2: W, y2: p, stroke: css("--grid0") }, g);
+    el("line", { x1: 0, y1: p, x2: width, y2: p, stroke: css("--grid0") }, g);
   }
   const [ox, oy] = V.px([0, 0]);
-  el("line", { x1: 0, y1: oy, x2: W, y2: oy, stroke: css("--muted"), opacity: .45 }, g);
-  el("line", { x1: ox, y1: 0, x2: ox, y2: W, stroke: css("--muted"), opacity: .45 }, g);
+  el("line", { x1: 0, y1: oy, x2: width, y2: oy, stroke: css("--muted"), opacity: .45 }, g);
+  el("line", { x1: ox, y1: 0, x2: ox, y2: height, stroke: css("--muted"), opacity: .45 }, g);
   return g;
 }
 function arrow(g, svg, V, from, to, name, w, extra) {
@@ -311,7 +375,7 @@ function placeLabels(svg, V, recs, taken) {
       for (const [dx, dy, anchor] of CANDS) {
         t.setAttribute("x", x + dx); t.setAttribute("y", y + dy); t.setAttribute("text-anchor", anchor);
         const b = t.getBBox(), box = { x: b.x, y: b.y, w: b.width, h: b.height };
-        const inFrame = box.x >= 2 && box.y >= 2 && box.x + box.w <= W - 2 && box.y + box.h <= W - 2;
+        const inFrame = box.x >= 2 && box.y >= 2 && box.x + box.w <= frameSize.width - 2 && box.y + box.h <= frameSize.height - 2;
         if (inFrame && !placed.some(q => hit(box, q)) && !obstacles.some(q => hit(box, q))) return box;
       }
       return null;
@@ -331,7 +395,7 @@ function placeLabels(svg, V, recs, taken) {
       for (const [dx, dy, anchor] of CANDS) {
         t.setAttribute("x", x + dx); t.setAttribute("y", y + dy); t.setAttribute("text-anchor", anchor);
         let b = t.getBBox();
-        const sx = Math.max(0, 2 - b.x) - Math.max(0, b.x + b.width - W + 2), sy = Math.max(0, 2 - b.y) - Math.max(0, b.y + b.height - W + 2);
+        const sx = Math.max(0, 2 - b.x) - Math.max(0, b.x + b.width - frameSize.width + 2), sy = Math.max(0, 2 - b.y) - Math.max(0, b.y + b.height - frameSize.height + 2);
         const box = { x: b.x + sx, y: b.y + sy, w: b.width, h: b.height };
         const cost = textBoxes.filter(q => hit(box, q)).length * 100000 + placed.concat(obstacles).reduce((sum, q) => sum + overlap(box, q), 0);
         if (!best || cost < best.cost) best = { cost, x: x + dx + sx, y: y + dy + sy, anchor, box };
@@ -366,7 +430,7 @@ function zoomAbout(R, mid, base) {
   // base.units = the plane point that was under mid when the gesture began
   R = Math.max(RMIN, Math.min(RMAX, R));
   const U = W / (2 * R);
-  const c = [base.units[0] - (mid.x - W / 2) / U, base.units[1] + (mid.y - W / 2) / U];
+  const c = [base.units[0] - (mid.x - frameSize.width / 2) / U, base.units[1] + (mid.y - frameSize.height / 2) / U];
   if (!c.every(Number.isFinite)) return;
   VW.R = R; VW.c = c.map(v => Math.max(-LIMIT, Math.min(LIMIT, v)));
   $("zoom").value = -R; draw();
@@ -374,6 +438,7 @@ function zoomAbout(R, mid, base) {
 function attachDrag(svg, setPoint) {
   let mode = null, start = null, pinch = null, hintTimer;
   const ptrs = new Map();
+  const constrain = $("constrain");
   const toSvg = e => {
     const ctm = svg.getScreenCTM(), r = svg.getBoundingClientRect();
     if (!ctm || r.width === 0 || !Number.isFinite(e.clientX) || !Number.isFinite(e.clientY)) return null;
@@ -415,15 +480,17 @@ function attachDrag(svg, setPoint) {
     const key = handle?.dataset.key;
     mode = key || "pan";
     clearTimeout(hintTimer);
-    const point = DIM === 3 && key === "p" ? combo3(S3.c) : null;
+    const point = DIM === 3 && key === "p" ? (inverting ? targets[3] : combo3(S3.c)) : null;
     const plane = DIM === 3 && KEYS.includes(key) ? vectorPlane(key) : null;
-    const hint = e.pointerType === "touch" ? "" : plane ? "Hold Shift to constrain to the other vectors’ plane."
-      : point && TT.rank === 3 ? "Hold Shift to lock c₃." : "";
+    const canLockTarget = inverting && key === "p" && (DIM === 3 ? TT.rank < 3 : TT.kind !== "plane");
+    const hint = e.pointerType === "touch" || (DIM === 3 && constrain.checked) ? "" : canLockTarget ? "Hold Shift to stay in the span."
+      : plane ? "Hold Shift to constrain to the other vectors’ plane."
+      : point && !inverting && TT.rank === 3 ? "Hold Shift to lock c₃." : "";
     setText("dragHint", hint);
     const target = handle ? [Number(handle.getAttribute("cx")), Number(handle.getAttribute("cy"))] : [q.x, q.y];
     start = { q, target, c: VW.c.slice(), cx: e.clientX, cy: e.clientY, yaw: VW3.yaw, pitch: VW3.pitch,
       vector: DIM === 3 && KEYS.includes(key) ? S3[key].slice() : null,
-      point, plane, hint, slice: null, dim: DIM };
+      point, plane, hint, slice: null, dim: DIM, inverting };
   });
   svg.addEventListener("pointermove", e => {
     if (!ptrs.has(e.pointerId)) return;
@@ -434,9 +501,10 @@ function attachDrag(svg, setPoint) {
       if (s.d > 4 && pinch.d > 4) { if (DIM === 3) setR3(pinch.R * pinch.d / s.d); else zoomAbout(pinch.R * pinch.d / s.d, s.mid, pinch); }
       return;
     }
-    if (!mode || start.dim !== DIM) return;
-    const lock = e.shiftKey ? start.plane : null;
-    const lockPoint = DIM === 3 && e.shiftKey && start.point && TT.rank === 3;
+    if (!mode || start.dim !== DIM || start.inverting !== inverting) return;
+    const constrained = e.shiftKey || (DIM === 3 && constrain.checked);
+    const lock = constrained ? start.plane : null;
+    const lockPoint = !inverting && DIM === 3 && constrained && start.point && TT.rank === 3;
     if (lockPoint && start.slice === null) {
       start.slice = S3.c[2];
       start.point = combo3(S3.c);
@@ -462,11 +530,11 @@ function attachDrag(svg, setPoint) {
       // in space, the background turns the picture and the knobs move what they hold
       if (mode === "pan") {
         if (!Number.isFinite(e.clientX)) return;
-        const w = svg.getBoundingClientRect().width || 400;
+        const box = svg.getBoundingClientRect(), w = Math.min(box.width, box.height) || W;
         VW3.yaw = start.yaw + (e.clientX - start.cx) / w * 3.2;
         VW3.pitch = Math.max(-1.45, Math.min(1.45, start.pitch + (e.clientY - start.cy) / w * 3.2));
         draw();
-      } else dragTo3(mode, target, start, lock);
+      } else dragTo3(mode, target, start, lock, constrained);
       return;
     }
     const V = view();
@@ -476,7 +544,7 @@ function attachDrag(svg, setPoint) {
       return;
     }
     const v = V.units([target.x, target.y]).map(t => mode === "p" ? t : dragCoordinate(t));
-    if (v.every(Number.isFinite)) setPoint(mode, v);
+    if (v.every(Number.isFinite)) setPoint(mode, v, e.shiftKey);
   });
   const end = e => {
     if (!ptrs.delete(e.pointerId)) return;
@@ -506,7 +574,10 @@ function addHandles(svg, V, pts) {
   const keys = Object.keys(pts).filter(k => V.inside(pts[k]));
   const radii = [9, 15, 21, 27];
   const pixels = Object.fromEntries(keys.map(key => [key, V.px(pts[key])]));
-  const edge = key => Math.min(...pixels[key], ...pixels[key].map(value => W - value), 27);
+  const edge = key => {
+    const [x, y] = pixels[key];
+    return Math.min(x, y, frameSize.width - x, frameSize.height - y, 27);
+  };
   keys.sort((a, b) => edge(a) - edge(b));
   keys.slice().reverse().forEach(key => {
     const [cx, cy] = pixels[key];
@@ -527,14 +598,16 @@ function addHandles(svg, V, pts) {
 // ---------- the figure ----------
 function drawCombinationGrid(parent, V) {
   const g = el("g", { "data-combination-grid": "" }, parent);
-  const corners = [[0, 0], [0, W], [W, 0], [W, W]].map(V.units);
+  const { width, height } = frameSize;
+  const corners = [[0, 0], [0, height], [width, 0], [width, height]].map(V.units);
   const determinant = dt(S.v1, S.v2);
   for (const [direction, across] of [[S.v1, S.v2], [S.v2, S.v1]]) {
     const inverse = 1 / dt(direction, across);
     const offsets = corners.map(p => dt(direction, p) * inverse);
     const low = Math.min(...offsets), high = Math.max(...offsets);
     const spacing = Math.abs(determinant) * V.U / Math.hypot(...direction);
-    const step = 2 ** Math.max(0, Math.ceil(Math.log2(14 / spacing)));
+    const stride = Math.max(14 / spacing, (high - low) / 100);
+    const step = 2 ** Math.max(0, Math.ceil(Math.log2(stride)));
     const length = Math.hypot(...direction);
     const unit = direction.map(t => t / length);
     // Anchor near the visible center to avoid very long SVG strokes for nearly parallel columns.
@@ -543,8 +616,8 @@ function drawCombinationGrid(parent, V) {
     for (let k = Math.ceil(low / step); k <= Math.floor(high / step); k++) {
       const offset = k * step * acrossNormal;
       const mid = [centerOffset * unit[0] - offset * unit[1], centerOffset * unit[1] + offset * unit[0]];
-      const a = V.px(mid.map((t, i) => t - 2 * V.R * unit[i]));
-      const b = V.px(mid.map((t, i) => t + 2 * V.R * unit[i]));
+      const a = V.px(mid.map((t, i) => t - Math.hypot(V.rx, V.ry) * unit[i]));
+      const b = V.px(mid.map((t, i) => t + Math.hypot(V.rx, V.ry) * unit[i]));
       el("line", { x1: a[0], y1: a[1], x2: b[0], y2: b[1], stroke: css("--dot"),
         opacity: .24 }, g);
     }
@@ -554,15 +627,16 @@ function drawFig(T) {
   const svg = $("fig"), V = view();
   const g = frame(svg, V);
   const taken = [];
-  const P = combo(S.c);
+  const c = inverting ? targetCoefficients : S.c;
+  const P = inverting ? targets[2] : combo(S.c);
   // the span, once shown: the whole plane, a line through the origin, or the origin alone
   if (S.show) {
     if (T.kind === "plane") {
-      el("rect", { x: 0, y: 0, width: W, height: W, fill: css("--dot"), opacity: .07 }, g);
+      el("rect", { x: 0, y: 0, width: frameSize.width, height: frameSize.height, fill: css("--dot"), opacity: .07 }, g);
       drawCombinationGrid(g, V);
     }
     else if (T.kind === "line") {
-      const u = T.dir, n = Math.hypot(...u), k = 4 * V.R + Math.hypot(...V.c);
+      const u = T.dir, n = Math.hypot(...u), k = Math.hypot(V.rx, V.ry) + Math.hypot(...V.c);
       const a = V.px([-u[0] / n * k, -u[1] / n * k]), b = V.px([u[0] / n * k, u[1] / n * k]);
       el("line", { x1: a[0], y1: a[1], x2: b[0], y2: b[1], stroke: css("--dot"), "stroke-width": 12, opacity: .2, "stroke-linecap": "round" }, g);
     } else { const [x, y] = V.px([0, 0]); el("circle", { cx: x, cy: y, r: 10, fill: css("--dot"), opacity: .25 }, g); }
@@ -573,17 +647,19 @@ function drawFig(T) {
     const q = combo(c); if (!V.inside(q)) continue;
     const [x, y] = V.px(q), key = Math.round(x) + "," + Math.round(y);
     if (seen.has(key)) continue; seen.add(key);
-    el("circle", { cx: x, cy: y, r: 2.6, fill: css("--dot"), opacity: .45 }, g);
+    el("circle", { cx: x, cy: y, r: 2.6, fill: css("--dot"), opacity: .45, "data-trail": "" }, g);
   }
   // the combination, tip to tail: c₁v₁ from the origin, then c₂v₂ from there
-  const A = [S.c[0] * S.v1[0], S.c[0] * S.v1[1]];
   const obstacle = (p, q) => {
     const [a, b] = [V.px(p), V.px(q)];
     for (let f = 0; f <= 1.0001; f += 0.1) taken.push({ x: a[0] + f * (b[0] - a[0]) - 3, y: a[1] + f * (b[1] - a[1]) - 3, w: 6, h: 6 });
   };
-  arrow(g, svg, V, [0, 0], A, "col1", 2.5, { opacity: .55, "stroke-dasharray": "5 4" });
-  arrow(g, svg, V, A, P, "col2", 2.5, { opacity: .55, "stroke-dasharray": "5 4" });
-  obstacle([0, 0], A); obstacle(A, P);
+  if (c) {
+    const A = S.v1.map(v => c[0] * v);
+    arrow(g, svg, V, [0, 0], A, "col1", 1.4, combinationStroke);
+    arrow(g, svg, V, A, P, "col2", 1.4, combinationStroke);
+    obstacle([0, 0], A); obstacle(A, P);
+  }
   // v₁ and v₂ themselves, each ending in a ringed knob you can grab (a zero vector draws nothing)
   const knob = (p, color) => { const [x, y] = V.px(p); el("circle", { cx: x, cy: y, r: 7, fill: css("--canvas"), stroke: color, "stroke-width": 2.5 }, g); };
   const shortTo = p => { const [x, y] = V.px(p), [ox, oy] = V.px([0, 0]), L = Math.hypot(x - ox, y - oy); if (L < 12) return null; const f = (L - 8) / L; return V.units([ox + f * (x - ox), oy + f * (y - oy)]); };
@@ -600,9 +676,9 @@ function drawFig(T) {
   const off = [];
   if (!isZero(S.v1) && !V.inside(S.v1)) off.push("v₁");
   if (!isZero(S.v2) && !V.inside(S.v2)) off.push("v₂");
-  if (!V.inside(P)) off.push("the orange point");
+  if (!V.inside(P)) off.push(inverting ? "b" : "the orange point");
   offView(svg, off, taken);
-  const recs = [{ p: P, name: combinationLabel(S.c, ["v₁", "v₂"]), color: css("--dot"), required: true, solo: true, point: true }];
+  const recs = [{ p: P, name: pointLabel(c, ["v₁", "v₂"]), color: css("--dot"), required: true, solo: true, point: true }];
   if (!isZero(S.v1)) recs.push({ p: S.v1, name: "v₁", color: css("--col1"), required: true });
   if (!isZero(S.v2)) recs.push({ p: S.v2, name: "v₂", color: css("--col2"), required: true });
   placeLabels(svg, V, recs, taken);
@@ -614,6 +690,14 @@ function setText(id, s) {
   const n = $(id);
   if (n.textContent !== s) n.textContent = s; // live regions speak only when their text changes
 }
+const combinationStroke = { opacity: .65, "stroke-dasharray": "2 3", "data-combination-segment": "" };
+function pointLabel(coefs, names) {
+  if (!coefs) return "b";
+  const expression = combinationLabel(coefs, names);
+  if (!inverting) return expression;
+  return expression.startsWith("≈") ? "b " + expression : "b = " + expression;
+}
+
 function combinationLabel(coefs, names) {
   let approximate = false;
   const terms = [];
@@ -687,9 +771,9 @@ function vectorPlane(key) {
 }
 // Which vectors add a new direction (the basis), and how each other one is built from them.
 // Every test compares directions, never lengths, so shrinking the vectors keeps the answer.
-function analyze3() {
+function analyze3(indices = act3()) {
   const basis = [], red = [];
-  for (const i of act3()) {
+  for (const i of indices) {
     const v = vec3(i);
     if (isZero3(v)) { red.push({ i, zero: true }); continue; }
     const u = v.map(t => t / n3(v));
@@ -715,7 +799,7 @@ function analyze3() {
     if (dep) red.push({ i, coef: coefsIn(basis, v) }); else basis.push(i);
   }
   const rank = basis.length;
-  const T = { rank, basis, red, kind: ["origin", "line", "plane", "space"][rank], count: act3().length, close: false };
+  const T = { rank, basis, red, kind: ["origin", "line", "plane", "space"][rank], count: indices.length, close: false };
   if (rank === 1) T.dir = vec3(basis[0]);
   if (rank >= 2) { const a = vec3(basis[0]), b = vec3(basis[1]); T.normal = cross(a, b); T.close = n3(T.normal) / (n3(a) * n3(b)) < 0.2; }
   if (rank === 3) { const w = vec3(basis[2]); T.close = T.close || Math.abs(dot3(w, T.normal)) / (n3(w) * n3(T.normal)) < 0.2; }
@@ -729,57 +813,21 @@ function cam3() {
   const right = [cy, -sy, 0], up = [sy * sp, cy * sp, cp], into = [sy * cp, cy * cp, -sp];
   const local = p => [p[0] - c[0], p[1] - c[1], p[2] - c[2]];
   return { U, into,
-    px: p => { const q = local(p); return [W / 2 + dot3(q, right) * U, W / 2 + 18 - dot3(q, up) * U]; },
+    px: p => { const q = local(p); return [frameSize.width / 2 + dot3(q, right) * U, frameSize.height / 2 - dot3(q, up) * U]; },
     depth: p => dot3(local(p), into),
     // the point under the screen spot s at the same depth as ref
-    at: (s, ref) => { const a = (s.x - W / 2) / U, b = (W / 2 + 18 - s.y) / U, d = dot3(local(ref), into);
+    at: (s, ref) => { const a = (s.x - frameSize.width / 2) / U, b = (frameSize.height / 2 - s.y) / U, d = dot3(local(ref), into);
       return [0, 1, 2].map(k => c[k] + a * right[k] + b * up[k] + d * into[k]); } };
-}
-const cubeV3 = () => { const out = []; for (const a of [-1, 1]) for (const b of [-1, 1]) for (const d of [-1, 1]) out.push([VW3.c[0] + a * VW3.R, VW3.c[1] + b * VW3.R, VW3.c[2] + d * VW3.R]); return out; };
-const EDGES = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]];
-// The slice at signed distance offset along normal n, clipped to the view cube.
-function planePoly3(n, offset = 0) {
-  const V = cubeV3(), pts = [];
-  const unit = n.map(value => value / n3(n));
-  for (const [i, j] of EDGES) {
-    const fi = dot3(unit, V[i]) - offset, fj = dot3(unit, V[j]) - offset;
-    if ((fi < 0 && fj < 0) || (fi > 0 && fj > 0) || near0(fi - fj)) continue;
-    const t = fi / (fi - fj), p = [0, 1, 2].map(k => V[i][k] + t * (V[j][k] - V[i][k]));
-    if (!pts.some(q => n3([q[0] - p[0], q[1] - p[1], q[2] - p[2]]) < 1e-6)) pts.push(p);
-  }
-  if (pts.length < 3) return null;
-  const c = [0, 1, 2].map(k => pts.reduce((s, p) => s + p[k], 0) / pts.length);
-  const nu = n.map(v => v / n3(n)), e1 = Math.abs(nu[0]) < 0.9 ? cross(nu, [1, 0, 0]) : cross(nu, [0, 1, 0]), e2 = cross(nu, e1);
-  const ang = p => { const q = p.map((v, k) => v - c[k]); return Math.atan2(dot3(q, e2), dot3(q, e1)); };
-  pts.sort((p, q) => ang(p) - ang(q));
-  return pts;
-}
-function clipLine3(p, d, lo = -Infinity, hi = Infinity) {
-  for (let k = 0; k < 3; k++) {
-    const a = VW3.c[k] - VW3.R, b = VW3.c[k] + VW3.R;
-    if (near0(d[k])) { if (p[k] < a || p[k] > b) return null; continue; }
-    let t1 = (a - p[k]) / d[k], t2 = (b - p[k]) / d[k];
-    if (t1 > t2) [t1, t2] = [t2, t1];
-    lo = Math.max(lo, t1); hi = Math.min(hi, t2);
-  }
-  if (!(hi > lo)) return null;
-  return [p.map((v, k) => v + lo * d[k]), p.map((v, k) => v + hi * d[k])];
-}
-function hull(ps) {
-  const p = ps.slice().sort((a, b) => a[0] - b[0] || a[1] - b[1]), x = (o, a, b) => (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0]);
-  const lo = [], up = [];
-  for (const q of p) { while (lo.length >= 2 && x(lo[lo.length - 2], lo[lo.length - 1], q) <= 0) lo.pop(); lo.push(q); }
-  for (const q of p.reverse()) { while (up.length >= 2 && x(up[up.length - 2], up[up.length - 1], q) <= 0) up.pop(); up.push(q); }
-  return lo.slice(0, -1).concat(up.slice(0, -1));
 }
 function setR3(R) { VW3.R = Math.max(2, Math.min(RMAX, R)); $("zoom").value = -VW3.R; draw(); }
 // A starting view that frames everything and shows a plane at a slant, never edge-on.
 function fitView3() {
-  const T = analyze3(), pts = act3().map(vec3).concat([combo3(S3.c)]);
+  const point = inverting ? targets[3] : combo3(S3.c);
+  const T = analyze3(), pts = act3().map(vec3).concat([point]);
   const m = Math.max(...pts.map(p => Math.max(...p.map(Math.abs))));
   VW3.c = [0, 0, 0]; VW3.R = Math.max(3, Math.min(RMAX, Math.ceil(m + 0.5)));
   // pick the turn where the tips sit furthest apart on screen (and a plane shows at a slant)
-  const tips = act3().map(vec3).filter(v => !isZero3(v)).concat([[0, 0, 0], combo3(S3.c)]);
+  const tips = act3().map(vec3).filter(v => !isZero3(v)).concat([[0, 0, 0], point]);
   const nu = T.kind === "plane" ? T.normal.map(v => v / n3(T.normal)) : null;
   let best = null;
   for (let yaw = -1.3; yaw <= -0.2; yaw += 0.05) for (let pitch = 0.2; pitch <= 0.9; pitch += 0.05) {
@@ -802,60 +850,118 @@ function clearSpatialDrag() {
   draw();
 }
 
-function gridLine3(parent, camera, ends, opacity) {
-  const [[x1, y1], [x2, y2]] = ends.map(camera.px);
-  el("line", { x1, y1, x2, y2, stroke: css("--dot"), opacity }, parent);
+// Clip projected lines directly in the visible pane.
+function clipScreenLine(origin, direction) {
+  const length = Math.hypot(...direction);
+  if (length < 1e-9) return null;
+  const unit = direction.map(value => value / length);
+  let low = -Infinity, high = Infinity;
+  for (const [i, extent] of [frameSize.width, frameSize.height].entries()) {
+    if (Math.abs(unit[i]) < 1e-9) {
+      if (origin[i] < 0 || origin[i] > extent) return null;
+      continue;
+    }
+    const a = -origin[i] / unit[i], b = (extent - origin[i]) / unit[i];
+    low = Math.max(low, Math.min(a, b));
+    high = Math.min(high, Math.max(a, b));
+  }
+  return low < high ? [low, high].map(t => origin.map((p, i) => p + t * unit[i])) : null;
 }
 
-function drawVolumeGrid(parent, camera) {
-  const grid = el("g", { "data-volume-grid": "" }, parent);
-  const steps = KEYS.map(key => {
-    const v = S3[key];
-    const stride = Math.max(1, Math.round(VW3.R / (1.8 * n3(v))));
-    return v.map(t => t * stride);
-  });
-  for (const [i, a] of steps.entries()) {
-    const [b, c] = steps.filter((_, j) => i !== j);
-    for (const u of [-1, 0, 1]) for (const v of [-1, 0, 1]) {
-      const origin = b.map((t, k) => u * t + v * c[k]);
-      const ends = clipLine3(origin, a, -1, 1);
-      if (ends) gridLine3(grid, camera, ends, pointSlice ? .13 : .29);
+function projectedDirection(camera, vector) {
+  const origin = camera.px([0, 0, 0]);
+  return camera.px(vector).map((value, i) => value - origin[i]);
+}
+
+const BOX_EDGES = [[0, 1], [2, 3], [4, 5], [6, 7], [0, 2], [1, 3], [4, 6], [5, 7], [0, 4], [1, 5], [2, 6], [3, 7]];
+
+function paneBox(halfSide) {
+  const vertices = [];
+  for (const i of [-1, 1]) for (const j of [-1, 1]) for (const k of [-1, 1]) {
+    vertices.push([i, j, k].map((sign, n) => VW3.c[n] + sign * halfSide));
+  }
+  return vertices;
+}
+
+function planeBoxSection(box, a, b, point) {
+  const crossProduct = cross(a, b);
+  const normal = crossProduct.map(value => value / n3(crossProduct));
+  const distances = box.map(p => dot3(normal, p.map((value, i) => value - point[i])));
+  const intersections = [];
+  const add = p => {
+    if (!intersections.some(q => n3(q.map((value, i) => value - p[i])) < 1e-7)) intersections.push(p);
+  };
+  for (const [i, j] of BOX_EDGES) {
+    const first = distances[i], second = distances[j];
+    if (Math.abs(first) < 1e-9) add(box[i]);
+    if (Math.abs(second) < 1e-9) add(box[j]);
+    if (first * second < 0) {
+      const t = first / (first - second);
+      add(box[i].map((value, k) => value + t * (box[j][k] - value)));
     }
   }
+  if (intersections.length < 3) return [];
+  const center = [0, 1, 2].map(i => intersections.reduce((sum, p) => sum + p[i], 0) / intersections.length);
+  const u = a.map(value => value / n3(a)), v = cross(normal, u);
+  const angle = p => {
+    const relative = p.map((value, i) => value - center[i]);
+    return Math.atan2(dot3(relative, v), dot3(relative, u));
+  };
+  return intersections.sort((p, q) => angle(p) - angle(q));
 }
 
-function drawPlaneGrid3(parent, camera, vertices, T) {
-  const slice = T.rank === 3 ? S3.c[2] : 0;
-  const [a, b] = T.rank === 3 ? [S3.v1, S3.v2] : T.basis.map(vec3);
-  const normal = cross(a, b);
-  const unitNormal = normal.map(t => t / n3(normal));
-  const planeOffset = T.rank === 3 ? slice * dot3(S3.v3, unitNormal) : 0;
-  const facesCamera = Math.abs(dot3(unitNormal, camera.into));
-  const grid = el("g", { "data-plane-grid": "", "data-slice": slice }, parent);
-  const depths = vertices.map(v => dot3(v, unitNormal));
-  if (planeOffset < Math.min(...depths) || planeOffset > Math.max(...depths)) return;
-  if (T.rank === 3) {
-    const outline = planePoly3(normal, planeOffset);
-    if (outline) el("polygon", { points: outline.map(p => camera.px(p).join(",")).join(" "),
-      fill: "none", stroke: css("--dot"), opacity: .33, "data-slice-outline": "" }, grid);
-  }
-  for (const [direction, across] of [[a, b], [b, a]]) {
-    const along = direction.map(t => t / n3(direction));
-    const side = cross(unitNormal, along), stride = dot3(side, across);
-    const shift = T.rank === 3 ? slice * dot3(S3.v3, side) : 0;
-    const spacing = Math.abs(stride) * camera.U * Math.max(.08, facesCamera);
-    const step = 2 ** Math.max(0, Math.ceil(Math.log2(10 / spacing)));
-    const period = step * Math.abs(stride);
-    // Reduce the offset to one grid period before computing visible line indices.
-    const phase = shift % period;
-    const positions = vertices.map(v => (dot3(v, side) - phase) / period);
-    const center = dot3(VW3.c, along);
-    for (let i = Math.ceil(Math.min(...positions)); i <= Math.floor(Math.max(...positions)); i++) {
-      const sideOffset = phase + i * period;
-      const point = along.map((t, k) => center * t + sideOffset * side[k] + planeOffset * unitNormal[k]);
-      const ends = clipLine3(point, along);
-      if (!ends) continue;
-      gridLine3(grid, camera, ends, .48);
+function spanRectangle(a, b, radius) {
+  const along = a.map(value => value / n3(a));
+  const across = cross(cross(along, b), along);
+  const width = .8 * radius, height = .6 * radius / n3(across);
+  // The 3:4 half-sides keep the corners inside the pane at every view angle.
+  return [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([i, j]) =>
+    along.map((value, k) => i * width * value + j * height * across[k]));
+}
+
+function drawProjectedPlane(parent, camera, outline, a, b, point, kind) {
+  const origin = camera.px(point);
+  const directions = [projectedDirection(camera, a), projectedDirection(camera, b)];
+  const [u, v] = directions;
+  const angle = Math.abs(dt(u, v)) / (Math.hypot(...u) * Math.hypot(...v));
+  const corners = outline.map(camera.px);
+  if (!corners.length) return;
+  const points = corners.map(p => p.join(",")).join(" ");
+  const color = css(kind === "lock" ? "--muted" : "--dot");
+  el("polygon", { points, stroke: color, "stroke-width": 1.35, "stroke-opacity": .64,
+    "stroke-dasharray": kind === "lock" ? "4 4" : null,
+    fill: color, "fill-opacity": kind === "lock" ? 0 : kind === "span" ? .09 : .04,
+    "data-plane-fill": "" }, parent);
+  if (!(angle > 1e-7)) return;
+
+  const clipId = "span-plane-clip-" + kind;
+  const clip = el("clipPath", { id: clipId }, parent);
+  el("polygon", { points }, clip);
+  const grid = el("g", { "clip-path": "url(#" + clipId + ")", "data-plane-lattice": "" }, parent);
+  const attrs = kind === "lock"
+    ? { stroke: css("--muted"), "stroke-width": 1, "stroke-dasharray": "4 4", opacity: .55 }
+    : { stroke: css("--dot"), "stroke-width": 1, opacity: .45 };
+  const drawLine = (start, direction) => {
+    const ends = clipScreenLine(start, direction);
+    if (!ends) return;
+    const [[x1, y1], [x2, y2]] = ends;
+    el("line", { x1, y1, x2, y2, ...attrs }, grid);
+  };
+
+  const { width, height } = frameSize;
+  const minimum = Math.max(17, Math.hypot(width, height) / 60);
+  for (const [along, across] of [[u, v], [v, u]]) {
+    const length = Math.hypot(...along);
+    const normal = [-along[1] / length, along[0] / length];
+    const project = p => p[0] * normal[0] + p[1] * normal[1];
+    const spacing = Math.abs(project(across));
+    const period = spacing * 2 ** Math.max(0, Math.ceil(Math.log2(minimum / spacing)));
+    const phase = project(origin) % period;
+    const offsets = corners.map(p => (project(p) - phase) / period);
+    const center = [width / 2, height / 2];
+    for (let i = Math.ceil(Math.min(...offsets)); i <= Math.floor(Math.max(...offsets)); i++) {
+      const offset = phase + i * period - project(center);
+      drawLine(center.map((p, k) => p + offset * normal[k]), along);
     }
   }
 }
@@ -868,45 +974,52 @@ function drawFig3(T) {
     const m = el("marker", { id: `${svg.id}-ah-${n}`, viewBox: "0 0 10 10", refX: 8.5, refY: 5, markerWidth: 4, markerHeight: 4, orient: "auto-start-reverse" }, d);
     el("path", { d: "M0,0 L10,5 L0,10 z", fill: css("--" + n) }, m);
   }
-  el("rect", { x: 0, y: 0, width: W, height: W, rx: 8, fill: css("--soft"), class: "bg" }, svg);
+  el("rect", { x: 0, y: 0, width: frameSize.width, height: frameSize.height, rx: 8, fill: css("--soft"), class: "bg" }, svg);
   const g = el("g", { "pointer-events": "none" }, svg);
-  const line = (a, b, attrs) => el("line", Object.assign({ x1: a[0], y1: a[1], x2: b[0], y2: b[1] }, attrs), g);
-  // the view box, faint, and the axes through 0
-  const V = cubeV3();
-  for (const [i, j] of EDGES) line(C.px(V[i]), C.px(V[j]), { stroke: css("--edge"), "stroke-width": 1 });
+  const line = (a, b, attrs) => el("line", { x1: a[0], y1: a[1], x2: b[0], y2: b[1], ...attrs }, g);
+  // Fit the cube's corners at any angle using its center-to-corner radius.
+  const axisRadius = (Math.min(frameSize.width, frameSize.height) / 2 - 16) / C.U;
+  const box = paneBox(axisRadius / Math.sqrt(3)), boxPoints = box.map(C.px);
+  const boxStyle = { stroke: css("--muted"), "stroke-width": 1, opacity: .24, "data-bounding-edge": "" };
+  for (const [a, b] of BOX_EDGES) line(boxPoints[a], boxPoints[b], boxStyle);
   const axes = [];
   for (let k = 0; k < 3; k++) {
-    const e = [0, 0, 0]; e[k] = 1;
-    const L = clipLine3([0, 0, 0], e); if (!L) continue;
-    const b = C.px(L[1]);
-    line(C.px(L[0]), b, { stroke: css("--muted"), "stroke-width": 1.2, opacity: .6 });
-    axes.push([b, XN[k]]);
+    const start = [0, 0, 0], end = [0, 0, 0];
+    start[k] = -axisRadius; end[k] = axisRadius;
+    const a = C.px(start), b = C.px(end);
+    const length = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    line(a, b, { stroke: css("--muted"), "stroke-width": 1.2, opacity: .45, "data-space-axis": XN[k] });
+    if (length <= 36) continue;
+    axes.push([b.map((p, i) => p + 18 * (a[i] - p) / length), XN[k]]);
   }
   // the span, once shown: all of space, a plane, a line through the origin, or the origin alone
   if (S3.show) {
-    if (T.kind === "space") el("polygon", { points: hull(V.map(C.px)).map(q => q.join(",")).join(" "), fill: css("--dot"), opacity: .1 }, g);
-    else if (T.kind === "plane") { const poly = planePoly3(T.normal); if (poly) el("polygon", { points: poly.map(p => C.px(p).join(",")).join(" "), fill: css("--dot"), "fill-opacity": .14, stroke: css("--dot"), "stroke-opacity": .55, "stroke-width": 1.5 }, g); }
-    else if (T.kind === "line") { const L = clipLine3([0, 0, 0], T.dir); if (L) line(C.px(L[0]), C.px(L[1]), { stroke: css("--dot"), "stroke-width": 12, opacity: .2, "stroke-linecap": "round" }); }
-    else { const [x, y] = C.px([0, 0, 0]); el("circle", { cx: x, cy: y, r: 10, fill: css("--dot"), opacity: .25 }, g); }
+    if (T.kind === "space") el("rect", { width: frameSize.width, height: frameSize.height, fill: css("--dot"), opacity: .07 }, g);
+    else if (T.kind === "line") { const L = clipScreenLine(C.px([0, 0, 0]), projectedDirection(C, T.dir)); if (L) line(L[0], L[1], { stroke: css("--dot"), "stroke-width": 12, opacity: .2, "stroke-linecap": "round" }); }
+    else if (T.kind === "origin") { const [x, y] = C.px([0, 0, 0]); el("circle", { cx: x, cy: y, r: 10, fill: css("--dot"), opacity: .25 }, g); }
   }
-  if (S3.show && T.rank >= 2) {
+  if (S3.show && (T.rank === 2 || pointSlice)) {
     const grid = el("g", { "data-grid3": "" }, g);
-    if (T.rank === 3) drawVolumeGrid(grid, C);
-    if (T.rank === 2 || pointSlice) drawPlaneGrid3(grid, C, V, T);
+    const slice = pointSlice ? S3.c[2] : 0;
+    const plane = el("g", { "data-plane-grid": "", "data-slice": slice }, grid);
+    const [a, b] = pointSlice ? [S3.v1, S3.v2] : T.basis.map(vec3);
+    const point = S3.v3.map(t => slice * t);
+    const outline = pointSlice ? planeBoxSection(box, a, b, point) : spanRectangle(a, b, axisRadius);
+    drawProjectedPlane(plane, C, outline, a, b, point, pointSlice ? "slice" : "span");
   }
   if (dragPlane) {
-    const poly = planePoly3(dragPlane.normal);
-    if (poly) el("polygon", { points: poly.map(p => C.px(p).join(",")).join(" "), fill: "none",
-      stroke: css("--muted"), "stroke-width": 1.5, "stroke-dasharray": "4 4", "data-drag-plane": "" }, g);
+    const layer = el("g", { "data-drag-plane": "" }, g);
+    const { a, b } = dragPlane, origin = [0, 0, 0];
+    drawProjectedPlane(layer, C, planeBoxSection(box, a, b, origin), a, b, origin, "lock");
   }
-  const inFrame = coords => coords.every(n => n >= 0 && n <= W);
+  const inFrame = ([x, y]) => x >= 0 && x <= frameSize.width && y >= 0 && y <= frameSize.height;
   // Draw the trail in the same projected view as the draggable point.
   const seen = new Set();
   for (const c of S3.paint) {
     const xy = C.px(combo3(c)); if (!inFrame(xy)) continue;
     const [x, y] = xy, key = Math.round(x) + "," + Math.round(y);
     if (seen.has(key)) continue; seen.add(key);
-    el("circle", { cx: x, cy: y, r: 2.6, fill: css("--dot"), opacity: .45 }, g);
+    el("circle", { cx: x, cy: y, r: 2.6, fill: css("--dot"), opacity: .45, "data-trail": "" }, g);
   }
   const arrowPx = (a, b, name, w, extra) => {
     if (![...a, ...b].every(Number.isFinite) || Math.hypot(b[0] - a[0], b[1] - a[1]) < 3) return;
@@ -914,14 +1027,16 @@ function drawFig3(T) {
   };
   const obstacle = (a, b) => { for (let f = 0; f <= 1.0001; f += 0.1) taken.push({ x: a[0] + f * (b[0] - a[0]) - 3, y: a[1] + f * (b[1] - a[1]) - 3, w: 6, h: 6 }); };
   // the combination, tip to tail
+  const c = inverting ? targetCoefficients : S3.c;
+  const segments = c ? act3().filter(i => c[i] !== 0) : [];
   let from = [0, 0, 0];
-  for (const i of act3()) {
-    const to = from.map((t, k) => t + S3.c[i] * vec3(i)[k]);
-    arrowPx(C.px(from), C.px(to), COLS[i], 2.5, { opacity: .55, "stroke-dasharray": "5 4" });
+  for (const i of segments) {
+    const to = inverting && i === segments.at(-1) ? targets[3] : from.map((t, k) => t + c[i] * vec3(i)[k]);
+    arrowPx(C.px(from), C.px(to), COLS[i], 1.4, combinationStroke);
     obstacle(C.px(from), C.px(to));
     from = to;
   }
-  const P = combo3(S3.c), o = C.px([0, 0, 0]);
+  const P = inverting ? targets[3] : combo3(S3.c), o = C.px([0, 0, 0]);
   const knobs = []; // axis names keep clear of the knobs; other labels already do
   // the vectors, each ending in a ringed knob you can grab (a zero vector draws nothing)
   for (const i of act3()) {
@@ -934,9 +1049,12 @@ function drawFig3(T) {
   }
   { const [x, y] = C.px(P); el("circle", { cx: x, cy: y, r: 7, fill: css("--canvas"), stroke: css("--dot"), "stroke-width": 3 }, g); el("circle", { cx: x, cy: y, r: 2.5, fill: css("--dot") }, g); knobs.push({ x: x - 8, y: y - 8, w: 16, h: 16 }); }
   const inside = p => inFrame(C.px(p));
-  const visibleKnob = p => Math.hypot(...C.px(p).map(n => Math.max(0, -n, n - W))) <= 8;
+  const visibleKnob = p => {
+    const [x, y] = C.px(p);
+    return Math.hypot(Math.max(0, -x, x - frameSize.width), Math.max(0, -y, y - frameSize.height)) <= 8;
+  };
   const off = act3().filter(i => !isZero3(vec3(i)) && !visibleKnob(vec3(i))).map(i => NAMES[i]);
-  if (!visibleKnob(P)) off.push("the orange point");
+  if (!visibleKnob(P)) off.push(inverting ? "b" : "the orange point");
   offView(svg, off, taken);
   // The off-screen note is fixed. Axis names and knob labels fit around it.
   for (const [b, name] of axes) {
@@ -946,12 +1064,12 @@ function drawFig3(T) {
     for (const [x, y] of [[b[0] + 10, b[1]], [b[0], b[1] - 10], [b[0] - 10, b[1]], [b[0], b[1] + 12]]) {
       t.setAttribute("x", x); t.setAttribute("y", y + 4);
       const bb = t.getBBox(), box = { x: bb.x, y: bb.y, w: bb.width, h: bb.height };
-      if (box.x >= 2 && box.y >= 2 && box.x + box.w <= W - 2 && box.y + box.h <= W - 2 && !taken.concat(knobs).some(q => hit(box, q))) { box.el = t; taken.push(box); ok = true; break; }
+      if (box.x >= 2 && box.y >= 2 && box.x + box.w <= frameSize.width - 2 && box.y + box.h <= frameSize.height - 2 && !taken.concat(knobs).some(q => hit(box, q))) { box.el = t; taken.push(box); ok = true; break; }
     }
     if (!ok) t.remove();
   }
   const A3 = { px: C.px, inside };
-  const recs = [{ p: P, name: combinationLabel(act3().map(i => S3.c[i]), act3().map(i => NAMES[i])),
+  const recs = [{ p: P, name: pointLabel(c && act3().map(i => c[i]), act3().map(i => NAMES[i])),
     color: css("--dot"), required: true, solo: true, point: true }];
   for (const i of act3().filter(i => !isZero3(vec3(i)))) {
     recs.push({ p: vec3(i), name: NAMES[i], color: css("--" + COLS[i]), required: true });
@@ -995,7 +1113,7 @@ function pointOnPlane(camera, screen, ref, unit, offset = 0) {
   if (Math.abs(alignment) > .12) return point.map((v, k) => v - height / alignment * camera.into[k]);
   return point.map((v, k) => v - height * unit[k]);
 }
-function dragTo3(k, s, grab, lock) {
+function dragTo3(k, s, grab, lock, shift) {
   const C = cam3(), grabVector = grab.vector;
   if (grabVector) {
     let v;
@@ -1013,6 +1131,15 @@ function dragTo3(k, s, grab, lock) {
       S3[k] = v;
       render();
     } else draw();
+    return;
+  }
+  if (inverting) {
+    const constrained = shift && TT.rank < 3;
+    const point = constrained && TT.rank === 2
+      ? pointOnPlane(C, s, grab.point, TT.normal.map(t => t / n3(TT.normal)))
+      : C.at(s, grab.point);
+    moveTarget(constrained ? combo3(columnCoordinates(TT, point).map(round05)) : point.map(dragCoordinate));
+    render();
     return;
   }
   const T = TT, P = grab.point;
@@ -1068,7 +1195,7 @@ const IN3 = [["a1", "v1", 0], ["a2", "v1", 1], ["a3", "v1", 2], ["b1", "v2", 0],
 const inMap = () => (DIM === 3 ? IN3 : IN2);
 const coefficientFields = [$("c1"), $("c2"), $("c3")];
 function restoreCoefficient(input, index) {
-  input.value = inputValue(cur().c[index] || 0);
+  input.value = inputValue((inverting ? targets[DIM] : cur().c)[index] || 0);
   input.title = input.value;
   input.classList.remove("bad");
 }
@@ -1083,6 +1210,9 @@ function syncInputs() {
   coefficientFields.forEach((input, index) => {
     if (document.activeElement !== input) restoreCoefficient(input, index);
   });
+  const names = ["x", "y", "z"];
+  coefficientFields.forEach((input, index) => input.setAttribute("aria-label", inverting
+    ? "Target b, " + names[index] + " coordinate" : "Orange point, coefficient of " + NAMES[index]));
   $("use3").checked = S3.use3;
   document.body.classList.toggle("dim3", DIM === 3);
   document.body.classList.toggle("use3", S3.use3);
@@ -1104,21 +1234,28 @@ for (const id of IN3.map(r => r[0])) {
 coefficientFields.forEach((input, index) => {
   input.addEventListener("input", () => {
     const st = cur();
-    if (index >= st.c.length || (index === 2 && !S3.use3)) return;
-    const value = readNumber(input.value);
+    if (index >= DIM || (index === 2 && !S3.use3 && !inverting)) return;
+    const value = inverting ? parseNum(input.value, targets[DIM][index]) : readNumber(input.value);
     const valid = value !== null && Number.isFinite(value * (4 * W * LIMIT));
     input.classList.toggle("bad", !valid && !["", "-"].includes(input.value.trim()));
     if (!valid) return;
-    st.c[index] = value;
-    paint();
+    if (inverting) {
+      const point = targets[DIM].slice();
+      point[index] = value;
+      moveTarget(point);
+    }
+    else {
+      st.c[index] = value;
+      paint();
+    }
     render();
   });
   input.addEventListener("blur", () => restoreCoefficient(input, index));
 });
-function paint() {
+function paint(coefs = cur().c) {
   const st = cur(), last = st.paint[st.paint.length - 1];
-  if (last && last.every((t, k) => t === st.c[k])) return;
-  st.paint.push(st.c.slice());
+  if (last && last.every((t, k) => t === coefs[k])) return;
+  st.paint.push(coefs.slice());
   if (st.paint.length > PAINT_MAX) st.paint.splice(0, st.paint.length - PAINT_MAX);
 }
 function closeExamples() {
@@ -1156,10 +1293,18 @@ document.querySelectorAll("[data-dim]").forEach(b => b.addEventListener("click",
 document.addEventListener("pointerdown", e => {
   const menu = $("examples");
   if (menu.open && !menu.contains(e.target)) menu.open = false;
+  const steps = $("stepsMenu");
+  if (steps.open && !steps.contains(e.target)) steps.open = false;
 });
 $("examples").addEventListener("keydown", e => {
   if (e.key !== "Escape" || !$("examples").open) return;
   closeExamples();
+});
+$("stepsMenu").addEventListener("keydown", e => {
+  const menu = $("stepsMenu");
+  if (e.key !== "Escape" || !menu.open) return;
+  menu.open = false;
+  menu.querySelector("summary").focus();
 });
 $("reveal").addEventListener("change", e => { cur().show = e.target.checked; render(); });
 $("clear").addEventListener("click", () => { cur().paint = []; render(); });
@@ -1169,8 +1314,14 @@ $("resetView").addEventListener("click", () => { fitView3(); draw(); });
 
 // Dragging in the plane. v₁ and v₂ move by their knobs. The orange point asks: which c₁ and c₂ land here?
 // If the span is a line, the point slides along it and cannot leave.
-function dragTo(k, v) {
+function dragTo(k, v, shift) {
   if (k === "v1" || k === "v2") { S[k] = v; render(); return; }
+  if (inverting) {
+    const constrained = shift && TT.kind !== "plane";
+    moveTarget(constrained ? combo(columnCoordinates(TT, v).map(round05)) : v.map(dragCoordinate));
+    render();
+    return;
+  }
   const T = analyze();
   let c = S.c.slice();
   if (T.kind === "plane") {
@@ -1185,15 +1336,165 @@ function dragTo(k, v) {
 }
 attachDrag($("fig"), dragTo);
 
+let inverting = false;
+const targets = { 2: [0, 0], 3: [0, 0, 0] };
+let targetCoefficients = null;
+
+function seedTarget(dim) {
+  const point = dim === 3 ? combo3(S3.c) : combo(S.c);
+  targets[dim] = point.every(t => Number.isFinite(t) && Math.abs(t) <= LIMIT)
+    ? point : Array(dim).fill(0);
+}
+
+function targetInSpan(T) {
+  const target = targets[DIM], length = Math.hypot(...target);
+  if (!length) return true;
+  if (T.kind === "origin") return false;
+  if (DIM === 2) {
+    return T.kind === "plane" || Math.abs(dt(T.dir, target)) <= DEP_EPS * Math.hypot(...T.dir) * length;
+  }
+  if (T.rank === 3) return true;
+  if (T.rank === 1) return n3(cross(T.dir, target)) <= DEP_EPS * n3(T.dir) * length;
+  return Math.abs(dot3(T.normal, target)) <= DEP_EPS * n3(T.normal) * length;
+}
+
+function columnCoordinates(T, target) {
+  const coefficients = Array(DIM).fill(0);
+  if (DIM === 3) {
+    if (T.rank) {
+      const values = coefsIn(T.basis, target);
+      T.basis.forEach((i, k) => { coefficients[i] = values[k]; });
+    }
+  } else if (T.kind === "plane") {
+    const area = dt(S.v1, S.v2);
+    return [dt(target, S.v2) / area, dt(S.v1, target) / area];
+  } else if (T.kind === "line") {
+    const i = T.zero === 1 ? 1 : 0;
+    coefficients[i] = (target[0] * T.dir[0] + target[1] * T.dir[1]) / (T.dir[0] ** 2 + T.dir[1] ** 2);
+  }
+  return coefficients;
+}
+
+function coordinatesOfTarget(T) {
+  return targetInSpan(T) ? columnCoordinates(T, targets[DIM]) : null;
+}
+
+function moveTarget(point) {
+  if (!point.every(value => Number.isFinite(value) && Math.abs(value) <= LIMIT)) return;
+  targets[DIM] = point;
+  const coefficients = coordinatesOfTarget(TT);
+  if (!coefficients?.every(Number.isFinite)) return;
+  const projected = DIM === 3 ? cam3().px : view().px;
+  const actual = projected(DIM === 3 ? combo3(coefficients) : combo(coefficients));
+  const expected = projected(point);
+  if (Math.hypot(actual[0] - expected[0], actual[1] - expected[1]) <= .8) paint(coefficients);
+}
+
+function renderInvertibility(T) {
+  const count = DIM === 3 ? act3().length : 2;
+  const rank = DIM === 3 ? T.rank : ["origin", "line", "plane"].indexOf(T.kind);
+  targetCoefficients = coordinatesOfTarget(T);
+  const consistent = targetCoefficients !== null;
+  const verdict = count !== DIM ? "3 × 2 matrix" : rank === count ? "Invertible" : "Not invertible";
+  const solutions = !consistent ? "No solutions" : rank === count ? "One solution" : "Infinitely many solutions";
+  setText("vbig", verdict + " · " + solutions);
+  setText("vsmall", "");
+  $("reveal").checked = cur().show;
+  renderElimination(rank, consistent);
+}
+
+function renderElimination(rank, consistent) {
+  const columns = DIM === 3 ? act3().map(vec3) : [S.v1, S.v2];
+  const n = columns.length;
+  const rows = targets[DIM].map((t, i) => [...columns.map(v => v[i]), t]);
+  const pivots = [], steps = [];
+  const rowName = i => "R" + "₁₂₃"[i];
+  const formatted = value => {
+    const text = inputValue(value);
+    if (text.length <= 7) return text.replaceAll("-", "−");
+    const approx = Number(value.toPrecision(3)).toString();
+    return ("≈" + (approx.length <= 7 ? approx : value.toExponential(1).replace(".0e", "e"))).replaceAll("-", "−");
+  };
+  for (let j = 0; j < n && pivots.length < rank; j++) {
+    const i = pivots.length;
+    // Use the picture's rank for each prefix so a near-parallel column cannot disagree with its pivot.
+    const prefixRank = j === n - 1 ? rank : DIM === 3 ? analyze3(act3().slice(0, j + 1)).rank
+      : isZero(S.v1) ? 0 : 1;
+    if (prefixRank <= i) {
+      for (let k = i; k < DIM; k++) rows[k][j] = 0;
+      continue;
+    }
+    let pivot = i;
+    for (let k = i + 1; k < DIM; k++) {
+      if (Math.abs(rows[k][j]) > Math.abs(rows[pivot][j])) pivot = k;
+    }
+    if (rows[pivot][j] === 0) continue;
+    if (pivot !== i) {
+      [rows[i], rows[pivot]] = [rows[pivot], rows[i]];
+      steps.push(rowName(i) + " ↔ " + rowName(pivot));
+    }
+    pivots.push(j);
+    for (let k = i + 1; k < DIM; k++) {
+      if (rows[k][j] === 0) continue;
+      const m = rows[k][j] / rows[i][j];
+      rows[k] = rows[k].map((value, l) => l === j ? 0 : value - m * rows[i][l]);
+      steps.push(rowName(k) + " ← " + rowName(k) + (m < 0 ? " + " : " − ") +
+        (Math.abs(m) === 1 ? "" : formatted(Math.abs(m))) + rowName(i));
+    }
+  }
+  const tbody = $("echelon");
+  tbody.replaceChildren();
+  rows.forEach((row, i) => {
+    const tr = tbody.insertRow();
+    row.forEach((value, j) => {
+      const td = tr.insertCell();
+      const shown = i >= rank && (j < n || consistent) ? 0 : value;
+      td.textContent = formatted(shown);
+      if (td.textContent.startsWith("≈")) td.title = inputValue(shown);
+      td.classList.toggle("pivot", pivots[i] === j);
+    });
+  });
+  $("stepsMenu").hidden = !steps.length;
+  if (!steps.length) $("stepsMenu").open = false;
+  $("rowSteps").replaceChildren(...steps.map(step => {
+    const span = document.createElement("span");
+    span.textContent = step;
+    return span;
+  }));
+}
+
+$("invertibility").addEventListener("click", () => {
+  inverting = !inverting;
+  if (inverting) { seedTarget(2); seedTarget(3); }
+  document.body.classList.toggle("inverting", inverting);
+  $("invertibility").setAttribute("aria-expanded", String(inverting));
+  $("matrixBar").setAttribute("aria-label", inverting ? "Ax equals b" : "Ax, matrix times orange point coordinates");
+  $("pointInputs").setAttribute("aria-label", inverting ? "Target b" : "Orange point in column coordinates");
+  $("elimination").hidden = !inverting;
+  if (!inverting) $("stepsMenu").open = false;
+  clearSpatialDrag();
+  setText("dragHint", "");
+  render();
+});
+
 let TT = analyze();
-function draw() { if (DIM === 3) drawFig3(TT); else drawFig(TT); }
+function draw() {
+  sizeCanvas();
+  if (DIM === 3) drawFig3(TT);
+  else drawFig(TT);
+}
 function render() {
-  if (DIM === 3) { TT = analyze3(); syncInputs(); words3(TT); drawFig3(TT); }
-  else { TT = analyze(); syncInputs(); words(TT); drawFig(TT); }
+  TT = DIM === 3 ? analyze3() : analyze();
+  syncInputs();
+  if (inverting) renderInvertibility(TT);
+  else if (DIM === 3) words3(TT);
+  else words(TT);
+  draw();
 }
 S3.paint.push(S3.c.slice()); fitView3();
 $("zoom").value = -VW.R;
 paint(); syncInputs(); render();
+new ResizeObserver(draw).observe($("fig"));
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => render());
 </script>
 </body>
