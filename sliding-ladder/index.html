@@ -81,7 +81,7 @@ const KIT = (() => {
   }
   // a multiple of pi: 0, π, 4π, 0.25π
   const pi = (v, d = 2) => { const s = num(v, d); return s === '0' ? '0' : s === '1' ? 'π' : s === MINUS + '1' ? MINUS + 'π' : s + 'π'; };
-  const exact = (v, d = 2) => Math.abs(v - Number(v.toFixed(d))) < 1e-9;
+  const exact = (v, d = 2) => Math.abs(v - Number(v.toFixed(d))) < 1e-11;
   const eq = (v, d = 2) => (exact(v, d) ? '= ' : '≈ ') + num(v, d);
   const fr = (a, b, cls = '') => `<span class="fr ${cls}"><span>${a}</span><span>${b}</span></span>`;
   const dd = (a, b, cls = '') => fr(`<i>d${a}</i>`, `<i>d${b}</i>`, cls);
@@ -161,6 +161,7 @@ const KIT = (() => {
     t.setAttribute('x', best[0]); t.setAttribute('y', best[1]); t.setAttribute('text-anchor', best[2]); rows.forEach(r => r.setAttribute('x', best[0]));
     return t;
   }
+  // The grab area is 22 screen pixels around a knob, whatever the figure's scale; the nearest knob wins.
   // Drag anything with class "knob" inside svg. move(x, y, id) gets viewBox coordinates; key(dir, id) gets -1 or +1.
   function drags(svg, move, key) {
     let id = null;
@@ -170,7 +171,17 @@ const KIT = (() => {
       const x = (e.clientX - r.left) / r.width * v.width, y = (e.clientY - r.top) / r.height * v.height;
       return Number.isFinite(x) && Number.isFinite(y) ? [x, y] : null;
     };
-    svg.addEventListener('pointerdown', e => { const k = e.target.closest('.knob'); if (!k) return; id = k.dataset.id || k.getAttribute('data-id') || ''; try { svg.setPointerCapture(e.pointerId); } catch (_) {} e.preventDefault(); });
+    const near = e => {
+      let best = null, low = 22;
+      for (const k of svg.querySelectorAll('.knob')) {
+        const r = k.lastElementChild.getBoundingClientRect(), d = Math.hypot(e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2);
+        if (d <= low) { low = d; best = k; }
+      }
+      return best || e.target.closest('.knob');
+    };
+    // a finger that lands on a knob drags it and does not scroll the page (touch-action on an inner svg element is not honored everywhere)
+    svg.addEventListener('touchstart', e => { if (e.touches.length === 1 && near(e.touches[0])) e.preventDefault(); }, { passive: false });
+    svg.addEventListener('pointerdown', e => { const k = near(e); if (!k) return; id = k.dataset.id || k.getAttribute('data-id') || ''; try { svg.setPointerCapture(e.pointerId); } catch (_) {} e.preventDefault(); });
     svg.addEventListener('pointermove', e => { if (id === null) return; const p = at(e); if (p) move(p[0], p[1], id); });
     for (const n of ['pointerup', 'pointercancel']) svg.addEventListener(n, () => { id = null; });
     svg.addEventListener('keydown', e => {
@@ -186,7 +197,7 @@ const KIT = (() => {
     const stop = () => { cancelAnimationFrame(raf); raf = 0; if (btn) { btn.textContent = '▶'; btn.setAttribute('aria-label', 'Play'); } };
     slider.addEventListener('input', () => { stop(); const v = +slider.value; if (Number.isFinite(v)) set(v); });
     if (btn) btn.addEventListener('click', () => {
-      if (raf) { stop(); return; }
+      if (raf) { stop(); set(+slider.value); return; }   // the picture settles on the slider's own step
       let v0 = +slider.value; if (v0 >= hi - 1e-9) v0 = lo;
       if (matchMedia('(prefers-reduced-motion: reduce)').matches) { slider.value = hi; set(hi); return; }
       btn.textContent = '❚❚'; btn.setAttribute('aria-label', 'Pause');

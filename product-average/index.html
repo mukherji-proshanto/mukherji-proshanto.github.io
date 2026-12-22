@@ -81,7 +81,7 @@ const KIT = (() => {
   }
   // a multiple of pi: 0, π, 4π, 0.25π
   const pi = (v, d = 2) => { const s = num(v, d); return s === '0' ? '0' : s === '1' ? 'π' : s === MINUS + '1' ? MINUS + 'π' : s + 'π'; };
-  const exact = (v, d = 2) => Math.abs(v - Number(v.toFixed(d))) < 1e-9;
+  const exact = (v, d = 2) => Math.abs(v - Number(v.toFixed(d))) < 1e-11;
   const eq = (v, d = 2) => (exact(v, d) ? '= ' : '≈ ') + num(v, d);
   const fr = (a, b, cls = '') => `<span class="fr ${cls}"><span>${a}</span><span>${b}</span></span>`;
   const dd = (a, b, cls = '') => fr(`<i>d${a}</i>`, `<i>d${b}</i>`, cls);
@@ -197,7 +197,7 @@ const KIT = (() => {
     const stop = () => { cancelAnimationFrame(raf); raf = 0; if (btn) { btn.textContent = '▶'; btn.setAttribute('aria-label', 'Play'); } };
     slider.addEventListener('input', () => { stop(); const v = +slider.value; if (Number.isFinite(v)) set(v); });
     if (btn) btn.addEventListener('click', () => {
-      if (raf) { stop(); return; }
+      if (raf) { stop(); set(+slider.value); return; }   // the picture settles on the slider's own step
       let v0 = +slider.value; if (v0 >= hi - 1e-9) v0 = lo;
       if (matchMedia('(prefers-reduced-motion: reduce)').matches) { slider.value = hi; set(hi); return; }
       btn.textContent = '❚❚'; btn.setAttribute('aria-label', 'Pause');

@@ -1,0 +1,288 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Opposite Points, Same Temperature</title>
+<style>
+/* Calc AB applet kit: look. One meaning per colour, the same in every applet.
+   --a the input or horizontal quantity (blue)    --b the output or vertical quantity (green)
+   --c the link between them, a rate or a slope (orange)    --want the answer being sought (red)
+   --aux a second object of the same kind (purple)    --ghost what is no longer current (grey) */
+:root { color-scheme: light dark;
+  --text:#2C2C2B; --muted:#6F6C67; --canvas:#fff; --border:#E0DEDB; --grid:#EFEDEA; --axis:#8A8782; --panel:#F6F5F3;
+  --a:#1F6FC4; --b:#2B7F55; --c:#B9600F; --want:#C4332B; --aux:#7B4FB0; --ghost:#A29E98;
+  --afill:rgba(31,111,196,.16); --bfill:rgba(43,127,85,.16); --cfill:rgba(214,120,40,.42); --auxfill:rgba(123,79,176,.16); }
+@media (prefers-color-scheme: dark) { :root {
+  --text:#F2F1EF; --muted:#A9A6A1; --canvas:#191919; --border:#3A3A38; --grid:#2A2A29; --axis:#8F8C87; --panel:#232322;
+  --a:#6CAAF0; --b:#6CC097; --c:#E9A062; --want:#F0827A; --aux:#B794E6; --ghost:#76736E;
+  --afill:rgba(108,170,240,.2); --bfill:rgba(108,192,151,.2); --cfill:rgba(233,160,98,.42); --auxfill:rgba(183,148,230,.2); } }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--canvas); color:var(--text); font:16px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; }
+.wrap { max-width:560px; margin:0 auto; padding:8px 10px; }
+.top { min-height:58px; display:flex; flex-wrap:wrap; align-items:center; justify-content:center; gap:4px 9px; font-size:20px; font-weight:600; text-align:center; font-variant-numeric:tabular-nums; }
+.top.two { min-height:92px; }
+.row { display:flex; align-items:center; justify-content:center; gap:9px; width:100%; }
+.row.small { font-size:16px; font-weight:500; }
+.ctl { display:flex; align-items:center; gap:10px; min-height:40px; margin:2px 0; }
+.ctl label, .ctl .nm { white-space:nowrap; font-variant-numeric:tabular-nums; }
+.ctl input[type=range] { flex:1; min-width:80px; height:32px; accent-color:var(--a); }
+button { font:inherit; font-size:15px; color:var(--text); background:var(--panel); border:1px solid var(--border); border-radius:8px; min-height:36px; padding:4px 12px; cursor:pointer; }
+button.go { background:var(--a); border-color:var(--a); color:var(--canvas); min-width:46px; }
+button[aria-pressed=true] { border-color:var(--a); color:var(--a); background:var(--afill); font-weight:600; }
+button:focus-visible, input:focus-visible, .knob:focus-visible { outline:2px solid var(--a); outline-offset:2px; }
+button:disabled { opacity:.45; cursor:default; }
+i, .v { font-family:"Times New Roman",Times,serif; font-style:italic; font-size:1.1em; font-weight:400; }
+.fr { display:inline-flex; flex-direction:column; vertical-align:middle; text-align:center; line-height:1.15; }
+.fr > span:first-child { border-bottom:1.5px solid currentColor; padding:0 4px 1px; }
+.fr > span:last-child { padding:1px 4px 0; }
+.ca { color:var(--a); } .cb { color:var(--b); } .cc { color:var(--c); } .cw { color:var(--want); } .cx { color:var(--aux); } .cm { color:var(--muted); }
+.rad { border-top:1.5px solid currentColor; padding:0 2px; }
+svg.fig { width:100%; height:auto; display:block; user-select:none; -webkit-user-select:none; }
+svg text { font-size:15px; fill:var(--text); font-variant-numeric:tabular-nums; paint-order:stroke; stroke:var(--canvas); stroke-width:4px; stroke-linejoin:round; }
+svg .tick { fill:var(--muted); font-size:13px; }
+svg .it { font-family:"Times New Roman",Times,serif; font-style:italic; font-size:18px; }
+svg .ta { fill:var(--a); } svg .tb { fill:var(--b); } svg .tc { fill:var(--c); } svg .tw { fill:var(--want); } svg .tx { fill:var(--aux); }
+svg .bold { font-weight:700; }
+.knob { cursor:grab; touch-action:none; } .knob:active { cursor:grabbing; }
+.sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+@media (max-width:430px) { .top { font-size:14.5px; gap:4px 6px; min-height:64px; } .top .fr { font-size:.95em } svg text { font-size:19px; } svg .tick { font-size:17px; } svg .it { font-size:22px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div id="live" class="sr" aria-live="polite"></div>
+  <div class="top" id="top"></div>
+  <svg id="fig" class="fig" viewBox="0 0 540 340" role="group" aria-label="A circle through both poles with a turning diameter from a to b, beside the graph of the temperature at a minus the temperature at b"></svg>
+  <div class="ctl">
+    <button id="play" class="go" type="button" aria-label="Play">▶</button>
+    <span class="nm"><i class="cc">θ</i></span>
+    <input id="th" type="range" min="0" max="180" step="1" value="0" aria-label="Angle turned, in degrees">
+    <button id="next" type="button">New temperatures</button>
+  </div>
+</div>
+<script>
+// Calc AB applet kit: drawing, dragging, playing, number display. Pure display helpers; the mathematics lives in each applet.
+const KIT = (() => {
+  const NS = 'http://www.w3.org/2000/svg';
+  const $ = id => document.getElementById(id);
+  function el(tag, attrs, parent, text) {
+    const e = document.createElementNS(NS, tag);
+    for (const a in attrs) if (attrs[a] !== undefined) e.setAttribute(a, attrs[a]);
+    if (text !== undefined) e.textContent = text;
+    if (parent) parent.appendChild(e);
+    return e;
+  }
+  // A number for the screen. "= 3" when the display is exact, "≈ 3.14" when it is rounded.
+  const MINUS = '\u2212';
+  function num(v, d = 2) {
+    if (!Number.isFinite(v)) return '';
+    let r = Number(v.toFixed(d)); if (Object.is(r, -0)) r = 0;
+    return String(r).replace('-', MINUS);
+  }
+  // a multiple of pi: 0, π, 4π, 0.25π
+  const pi = (v, d = 2) => { const s = num(v, d); return s === '0' ? '0' : s === '1' ? 'π' : s === MINUS + '1' ? MINUS + 'π' : s + 'π'; };
+  const exact = (v, d = 2) => Math.abs(v - Number(v.toFixed(d))) < 1e-11;
+  const eq = (v, d = 2) => (exact(v, d) ? '= ' : '≈ ') + num(v, d);
+  const fr = (a, b, cls = '') => `<span class="fr ${cls}"><span>${a}</span><span>${b}</span></span>`;
+  const dd = (a, b, cls = '') => fr(`<i>d${a}</i>`, `<i>d${b}</i>`, cls);
+  function setHTML(node, html) { if (node.dataset.h !== html) { node.dataset.h = html; node.innerHTML = html; } }
+  function say(node, text) { if (node.textContent !== text) node.textContent = text; }
+
+  // A coordinate plane inside an svg box [left, top, width, height].
+  function plane(o) {
+    const [L, T, W, H] = o.box;
+    const X = x => L + (x - o.x0) / (o.x1 - o.x0) * W, Y = y => T + (o.y1 - y) / (o.y1 - o.y0) * H;
+    const P = { X, Y, ix: p => o.x0 + (p - L) / W * (o.x1 - o.x0), iy: q => o.y1 - (q - T) / H * (o.y1 - o.y0), box: o.box, o };
+    P.clip = (svg, id) => { const c = el('clipPath', { id }, el('defs', {}, svg)); el('rect', { x: L, y: T, width: W, height: H }, c); return `url(#${id})`; };
+    P.grid = (g, dx = 1, dy = 1) => {
+      for (let x = Math.ceil(o.x0 / dx) * dx; x <= o.x1 + 1e-9; x += dx) el('line', { x1: X(x), y1: T, x2: X(x), y2: T + H, stroke: 'var(--grid)' }, g);
+      for (let y = Math.ceil(o.y0 / dy) * dy; y <= o.y1 + 1e-9; y += dy) el('line', { x1: L, y1: Y(y), x2: L + W, y2: Y(y), stroke: 'var(--grid)' }, g);
+    };
+    P.axes = (g, t = {}) => {
+      const ax = Math.min(T + H, Math.max(T, Y(0))), ay = Math.min(L + W, Math.max(L, X(0)));
+      el('line', { x1: L, y1: ax, x2: L + W, y2: ax, stroke: 'var(--axis)', 'stroke-width': 1.5 }, g);
+      el('line', { x1: ay, y1: T, x2: ay, y2: T + H, stroke: 'var(--axis)', 'stroke-width': 1.5 }, g);
+      for (const x of t.xt || []) el('text', { x: X(x), y: ax + 16, 'text-anchor': 'middle', class: 'tick' }, g, (t.xf || num)(x));
+      for (const y of t.yt || []) el('text', { x: ay - 6, y: Y(y) + 5, 'text-anchor': 'end', class: 'tick' }, g, (t.yf || num)(y));
+      if (t.xn) el('text', { x: L + W - 4, y: ax - 7, 'text-anchor': 'end', class: 'it' }, g, t.xn);
+      if (t.yn) el('text', { x: ay + 8, y: T + 14, class: 'it' }, g, t.yn);
+    };
+    // Path of y = f(x); breaks where f is not finite or jumps off the box by more than one box height.
+    P.path = (f, a = o.x0, b = o.x1, n = 240) => {
+      let d = '', pen = false; const span = o.y1 - o.y0;
+      for (let i = 0; i <= n; i++) {
+        const x = a + (b - a) * i / n, y = f(x);
+        if (!Number.isFinite(y) || y > o.y1 + span || y < o.y0 - span) { pen = false; continue; }
+        d += (pen ? 'L' : 'M') + X(x).toFixed(2) + ',' + Y(y).toFixed(2); pen = true;
+      }
+      return d || 'M0,0';
+    };
+    P.fn = (g, f, at = {}, a, b, n) => el('path', { d: P.path(f, a, b, n), fill: 'none', 'stroke-width': 2.5, ...at }, g);
+    // A tangent piece through (x, y) with slope m (Infinity = vertical), of half-length r pixels.
+    P.tangent = (g, x, y, m, r, at = {}) => {
+      const vx = Number.isFinite(m) ? W / (o.x1 - o.x0) : 0, vy = Number.isFinite(m) ? -m * H / (o.y1 - o.y0) : 1, s = r / Math.hypot(vx, vy);
+      return el('line', { x1: X(x) - vx * s, y1: Y(y) - vy * s, x2: X(x) + vx * s, y2: Y(y) + vy * s, 'stroke-width': 2.5, 'stroke-linecap': 'round', ...at }, g);
+    };
+    return P;
+  }
+  function arrow(g, x1, y1, x2, y2, at = {}) {
+    const L = Math.hypot(x2 - x1, y2 - y1); if (L < 1) return null;
+    const ux = (x2 - x1) / L, uy = (y2 - y1) / L, h = Math.min(11, L * 0.6), col = at.stroke || 'var(--text)', w = at['stroke-width'] || 3;
+    const q = el('g', { class: at.class }, g);
+    el('line', { x1, y1, x2: x2 - ux * h * 0.8, y2: y2 - uy * h * 0.8, stroke: col, 'stroke-width': w }, q);
+    el('path', { d: `M${x2},${y2}L${x2 - ux * h - uy * h * 0.55},${y2 - uy * h + ux * h * 0.55}L${x2 - ux * h + uy * h * 0.55},${y2 - uy * h - ux * h * 0.55}Z`, fill: col }, q);
+    return q;
+  }
+  // A ringed knob with a 20 px grab area. Call it last, so it lies on top.
+  function knob(g, x, y, col, attrs = {}) {
+    const k = el('g', { class: 'knob', tabindex: 0, role: 'slider', ...attrs }, g);
+    el('circle', { cx: x, cy: y, r: 20, fill: 'transparent' }, k);
+    el('circle', { cx: x, cy: y, r: 8, fill: 'var(--canvas)', stroke: col, 'stroke-width': 3 }, k);
+    el('circle', { cx: x, cy: y, r: 3, fill: col }, k);
+    return k;
+  }
+  // Place a text (one or more lines) at the first of the candidate spots [x, y, anchor] that stays inside the figure and
+  // clears every text already drawn, and, if it can, the points in avoid (a sampled curve, an arrow). Draw required labels first. optional: true drops a label that fits nowhere.
+  function label(svg, lines, spots, attrs = {}, optional = false, avoid = []) {
+    const v = svg.viewBox.baseVal, old = [...svg.querySelectorAll('text')].map(t => t.getBBox()).filter(b => b.width > 0);
+    const t = el('text', attrs, svg), rows = [].concat(lines).map((s, i) => el('tspan', i ? { dy: '1.2em', class: 'bold' } : {}, t, s));
+    let best = null, low = Infinity;
+    for (const [x, y, anchor] of spots) {
+      t.setAttribute('x', x); t.setAttribute('y', y); t.setAttribute('text-anchor', anchor || 'middle'); rows.forEach(r => r.setAttribute('x', x));
+      const b = t.getBBox(); if (!b.width) return t;
+      let cost = Math.max(0, 3 - b.x) + Math.max(0, 2 - b.y) + Math.max(0, b.x + b.width - v.width + 3) + Math.max(0, b.y + b.height - v.height + 2);
+      for (const o of old) { const px = Math.min(b.x + b.width, o.x + o.width) - Math.max(b.x, o.x) + 4, py = Math.min(b.y + b.height, o.y + o.height) - Math.max(b.y, o.y); if (px > 0 && py > 0) cost += Math.min(px, py); }
+      if (cost > 0) cost += 1000;
+      for (const [ax, ay] of avoid) if (ax > b.x - 3 && ax < b.x + b.width + 3 && ay > b.y - 1 && ay < b.y + b.height + 1) cost += 1;   // prefer spots off the curve
+      if (cost < low) { low = cost; best = [x, y, anchor || 'middle']; }
+      if (cost === 0) return t;
+    }
+    if (optional && low >= 1000) { t.remove(); return null; }
+    t.setAttribute('x', best[0]); t.setAttribute('y', best[1]); t.setAttribute('text-anchor', best[2]); rows.forEach(r => r.setAttribute('x', best[0]));
+    return t;
+  }
+  // The grab area is 22 screen pixels around a knob, whatever the figure's scale; the nearest knob wins.
+  // Drag anything with class "knob" inside svg. move(x, y, id) gets viewBox coordinates; key(dir, id) gets -1 or +1.
+  function drags(svg, move, key) {
+    let id = null;
+    const at = e => {
+      const r = svg.getBoundingClientRect(), v = svg.viewBox.baseVal;
+      if (!(r.width > 0 && r.height > 0)) return null;
+      const x = (e.clientX - r.left) / r.width * v.width, y = (e.clientY - r.top) / r.height * v.height;
+      return Number.isFinite(x) && Number.isFinite(y) ? [x, y] : null;
+    };
+    const near = e => {
+      let best = null, low = 22;
+      for (const k of svg.querySelectorAll('.knob')) {
+        const r = k.lastElementChild.getBoundingClientRect(), d = Math.hypot(e.clientX - r.left - r.width / 2, e.clientY - r.top - r.height / 2);
+        if (d <= low) { low = d; best = k; }
+      }
+      return best || e.target.closest('.knob');
+    };
+    // a finger that lands on a knob drags it and does not scroll the page (touch-action on an inner svg element is not honored everywhere)
+    svg.addEventListener('touchstart', e => { if (e.touches.length === 1 && near(e.touches[0])) e.preventDefault(); }, { passive: false });
+    svg.addEventListener('pointerdown', e => { const k = near(e); if (!k) return; id = k.dataset.id || k.getAttribute('data-id') || ''; try { svg.setPointerCapture(e.pointerId); } catch (_) {} e.preventDefault(); });
+    svg.addEventListener('pointermove', e => { if (id === null) return; const p = at(e); if (p) move(p[0], p[1], id); });
+    for (const n of ['pointerup', 'pointercancel']) svg.addEventListener(n, () => { id = null; });
+    svg.addEventListener('keydown', e => {
+      const k = e.target.closest('.knob'); if (!k || !key) return;
+      const d = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1 }[e.key]; if (!d) return;
+      const kid = k.getAttribute('data-id') || ''; e.preventDefault(); key(d, kid);
+      const again = [...svg.querySelectorAll('.knob')].find(n => (n.getAttribute('data-id') || '') === kid); if (again) again.focus();
+    });
+  }
+  // Slider with a play button. set(value) redraws; play runs to the far end, or restarts from min when already there.
+  function player(slider, btn, set, ms) {
+    let raf = 0; const lo = +slider.min, hi = +slider.max;
+    const stop = () => { cancelAnimationFrame(raf); raf = 0; if (btn) { btn.textContent = '▶'; btn.setAttribute('aria-label', 'Play'); } };
+    slider.addEventListener('input', () => { stop(); const v = +slider.value; if (Number.isFinite(v)) set(v); });
+    if (btn) btn.addEventListener('click', () => {
+      if (raf) { stop(); set(+slider.value); return; }   // the picture settles on the slider's own step
+      let v0 = +slider.value; if (v0 >= hi - 1e-9) v0 = lo;
+      if (matchMedia('(prefers-reduced-motion: reduce)').matches) { slider.value = hi; set(hi); return; }
+      btn.textContent = '❚❚'; btn.setAttribute('aria-label', 'Pause');
+      let t0 = null;
+      const step = now => {
+        if (t0 === null) t0 = now;
+        const v = Math.min(hi, v0 + Math.max(0, now - t0) / ms * (hi - lo));
+        slider.value = v; set(v);
+        if (v < hi) raf = requestAnimationFrame(step); else stop();
+      };
+      raf = requestAnimationFrame(step);
+    });
+    return { stop, put: v => { stop(); slider.value = v; set(+slider.value); } };
+  }
+  return { $, el, num, pi, exact, eq, fr, dd, setHTML, say, plane, arrow, knob, label, drags, player };
+})();
+</script>
+<script id="logic">
+// Temperature on the circle at angle p degrees, clockwise from the north pole: a constant plus waves [size, count, shift].
+// Waves with an odd count change sign between opposite points; waves with an even count are equal there.
+const TEMPS = [
+  { base: 55, waves: [[14, 1, 38 - 90], [4, 2, 20], [2, 4, 70]] },
+  { base: 48, waves: [[16, 1, 113 + 90], [6, 2, 75], [3, 4, 10]] },
+  { base: 60, waves: [[11, 1, 80 + 90], [5.5, 3, 80 - 30], [5, 2, 40]] },
+  { base: 52, waves: [[15, 1, 90], [5, 2, 65], [2, 4, 30]] },   // the two poles already agree
+];
+const rad = d => d * Math.PI / 180;
+function temp(k, p) { let t = TEMPS[k].base; for (const [size, n, shift] of TEMPS[k].waves) t += size * Math.cos(n * rad(p - shift)); return t; }
+// what a thermometer reads: one decimal
+const read = (k, p) => Math.round(temp(k, p) * 10 + 1e-7) / 10;
+const diff = (k, th) => Math.round((read(k, th) - read(k, th + 180)) * 10) / 10;
+</script>
+<script>
+const { $, el, setHTML, say } = KIT;
+const S = { k: 0, th: 0 };
+const svg = $('fig'), C = [140, 172], R = 84;
+const P = KIT.plane({ x0: 0, x1: 180, y0: -36, y1: 36, box: [312, 34, 208, 276] });
+const at = (deg, r = R) => [C[0] + r * Math.sin(rad(deg)), C[1] - r * Math.cos(rad(deg))];
+const band = deg => R + (temp(S.k, deg) - 20) * 0.62;     // the green band is thicker where it is warmer
+const one = v => v.toFixed(1).replace('-', '−');
+
+function render() {
+  const { k, th } = S, a = read(k, th), b = read(k, th + 180), d = diff(k, th), hit = d === 0;
+  setHTML($('top'), `<span><i>f</i>(<span class="cc">${th}°</span>)</span> = <span class="ca">${one(a)}</span> − <span class="cx">${one(b)}</span> = <span class="${hit ? 'cw' : 'cb'}">${hit ? '0' : one(d)}</span>`);
+  say($('live'), `Turned ${th} degrees: ${one(a)} at a, ${one(b)} at b${hit ? ', equal' : ''}`);
+  svg.textContent = '';
+  // the circle and its temperatures
+  let out = ''; for (let p = 0; p <= 360; p += 3) { const q = at(p, band(p)); out += (p ? 'L' : 'M') + q[0].toFixed(1) + ',' + q[1].toFixed(1); }
+  el('path', { d: out + `ZM${C[0]},${C[1] - R}A${R},${R} 0 1 0 ${C[0]},${C[1] + R}A${R},${R} 0 1 0 ${C[0]},${C[1] - R}Z`, fill: 'var(--bfill)', stroke: 'none', 'fill-rule': 'evenodd' }, svg);
+  el('path', { d: out + 'Z', fill: 'none', stroke: 'var(--b)', 'stroke-width': 1.5 }, svg);
+  el('circle', { cx: C[0], cy: C[1], r: R, fill: 'none', stroke: 'var(--text)', 'stroke-width': 2.5 }, svg);
+  const N = at(0), Z = at(180), A = at(th), B = at(th + 180);
+  el('line', { x1: N[0], y1: N[1], x2: Z[0], y2: Z[1], stroke: 'var(--ghost)', 'stroke-width': 1.5, 'stroke-dasharray': '5 5' }, svg);
+  el('line', { x1: A[0], y1: A[1], x2: B[0], y2: B[1], stroke: hit ? 'var(--want)' : 'var(--text)', 'stroke-width': hit ? 4 : 2.5, id: 'dia' }, svg);
+  if (th > 0) { const e = at(th, 24); el('path', { d: `M${C[0]},${C[1] - 24}A24,24 0 0 1 ${e[0].toFixed(2)},${e[1].toFixed(2)}`, fill: 'none', stroke: 'var(--c)', 'stroke-width': 2.5 }, svg); }
+  // the graph of the difference
+  P.axes(svg, { xt: [90], xf: v => v + '°' });
+  el('text', { x: P.X(180), y: P.Y(0) + 16, 'text-anchor': 'end', class: 'tick' }, svg, '180°');
+  el('text', { x: 300, y: P.Y(0) + 5, 'text-anchor': 'end', class: 'tick' }, svg, '0');
+  el('text', { x: 316, y: 20, class: 'tb' }, svg, 'temp at a − temp at b');
+  let f = ''; for (let t = 0; t <= 180; t++) f += (t ? 'L' : 'M') + P.X(t).toFixed(1) + ',' + P.Y(temp(k, t) - temp(k, t + 180)).toFixed(1);
+  el('path', { d: f, fill: 'none', stroke: 'var(--ghost)', 'stroke-width': 1.5, 'stroke-dasharray': '3 6' }, svg);
+  let g = ''; for (let t = 0; t <= th; t++) g += (t ? 'L' : 'M') + P.X(t).toFixed(1) + ',' + P.Y(temp(k, t) - temp(k, t + 180)).toFixed(1);
+  if (th > 0) el('path', { d: g, fill: 'none', stroke: 'var(--b)', 'stroke-width': 3 }, svg);
+  for (let t = 0; t <= th; t++) if (diff(k, t) === 0) el('circle', { cx: P.X(t), cy: P.Y(0), r: 5, fill: 'var(--want)', class: 'zero' }, svg);
+  if (!hit) el('circle', { cx: P.X(th), cy: P.Y(d), r: 6, fill: 'var(--b)', id: 'now' }, svg);
+  else el('circle', { cx: P.X(th), cy: P.Y(0), r: 8, fill: 'var(--want)', id: 'now' }, svg);
+  // letters sit inside the circle, beside their points
+  const la = at(th + (th > 90 ? -17 : 17), R - 18), lb = at(th + 180 + (th > 90 ? -17 : 17), R - 18);
+  el('text', { x: la[0], y: la[1] + 6, 'text-anchor': 'middle', class: 'it ta' }, svg, 'a');
+  el('text', { x: lb[0], y: lb[1] + 6, 'text-anchor': 'middle', class: 'it tx' }, svg, 'b');
+  el('circle', { cx: B[0], cy: B[1], r: 7, fill: hit ? 'var(--want)' : 'var(--aux)' }, svg);
+  KIT.knob(svg, A[0], A[1], hit ? 'var(--want)' : 'var(--a)', { 'data-id': 'a', 'aria-label': 'Point a', 'aria-valuemin': 0, 'aria-valuemax': 180, 'aria-valuenow': th });
+}
+const pl = KIT.player($('th'), $('play'), v => { S.th = Math.round(v); render(); }, 9000);
+const turn = d => { S.th = Math.min(180, Math.max(0, d)); pl.put(S.th); };
+KIT.drags(svg, (x, y) => {
+  const dx = x - C[0], dy = C[1] - y; if (Math.hypot(dx, dy) < 12) return;
+  const d = Math.round(Math.atan2(dx, dy) * 180 / Math.PI);          // 0 at the top, clockwise; the left half is negative
+  if (d >= 0) turn(d); else turn(S.th > 90 ? 180 : 0);
+}, dir => turn(S.th + dir));
+function pick(k) { S.k = k; turn(0); }
+$('next').addEventListener('click', () => pick((S.k + 1) % TEMPS.length));
+render();
+</script>
+</body>
+</html>
