@@ -73,6 +73,14 @@
   .ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 10px; font-size: 13px; color: var(--muted); margin-top: 8px; }
   .ctl input[type=range] { width: 130px; accent-color: var(--accent); }
   .ctl button { min-height: 30px; padding: 3px 8px; font-size: 12px; }
+/* the note card: it lights up when its message changes */
+:root { --note: #f3f4f6; --lit: #fde7c0; }
+@media (prefers-color-scheme: dark) { :root { --note: #2A2A29; --lit: #4a3a1c; } }
+.verdict { box-sizing: border-box; height: 118px; overflow: hidden; min-height: 0; flex: 1; padding: 4px 10px 5px 11px; background: var(--note); border-left: 5px solid var(--muted); border-radius: 3px 8px 8px 3px; }
+.verdict.new { animation: lit 2.4s ease-out; }
+@keyframes lit { 0%, 30% { background: var(--lit); } 100% { background: var(--note); } }
+@media (prefers-reduced-motion: reduce) { .verdict.new { animation-timing-function: step-end; } }
+@media (max-width: 540px) { .verdict { height: 194px; } }
 </style>
 </head>
 <body>
@@ -638,6 +646,23 @@ $("th").value = S.theta;
 $("pts").value = ptsText(S.pts); good.pts = $("pts").value; setPoints(good.pts);
 compileAll(); fitView(); render();
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", render);
+
+// ---------- the note cue ----------
+// Numbers change all through a drag, so only the words count; a whole θ sweep lights once.
+(() => {
+  const card = document.querySelector(".verdict"), text = s => document.querySelector(s).textContent;
+  const key = () => S.sweep ? "playing" : (text("#vbig") + " " + text("#vsmall")).replace(/≈/g, "=").replace(/[−-]?\d+(\.\d+)?(\/\d+)?/g, "#");
+  const paint = () => { card.style.borderLeftColor = document.querySelector("#vsmall").classList.contains("warn") ? "var(--warn)" : "var(--new)"; };
+  let last = key();   // never on the first draw
+  paint();
+  new MutationObserver(() => {
+    paint();
+    const k = key();
+    if (k === last) return;
+    last = k;
+    card.classList.remove("new"); void card.offsetWidth; card.classList.add("new");
+  }).observe(card, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ["class"] });
+})();
 </script>
 </body>
 </html>
